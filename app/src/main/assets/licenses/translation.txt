@@ -6,3 +6,11 @@ Service (https://developers.google.com/ml-kit/terms) and the Google APIs Terms o
 
 Read the text on the video uses Google ML Kit text recognition through Google Play services,
 under the same ML Kit Terms of Service and Google APIs Terms of Service.
+
+English → Chinese word cards fetch meanings, IPA and example sentences from Youdao
+(https://dict.youdao.com) only when you tap a word. A word or example you ask to hear may use
+Youdao's recording or, when that is unavailable, the Free Dictionary API
+(https://dictionaryapi.dev), whose audio comes from Wiktionary under CC BY-SA 3.0 or 4.0.
+Youdao and its dictionary content belong to NetEase Youdao; these public endpoints are
+unofficial and may change or be limited. Example sentences come from the dictionaries Youdao
+lists; their rights remain with their publishers.

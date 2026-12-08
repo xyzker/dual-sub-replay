@@ -123,6 +123,46 @@ private fun lightDualSubColorScheme(accent: Color): ColorScheme {
     )
 }
 
+/**
+ * The English → Chinese word card's navy/blue palette (owner pick 2026-12-08): the dictionary
+ * card is dark on every app theme, like the subtitle overlay. It is the card's own look, not the
+ * app's accent, so it lives here with the other palettes and the card uses its roles only.
+ */
+internal val dictionaryCardColorScheme: ColorScheme =
+    darkColorScheme(
+        primary = Color(0xFF60A5FA),
+        onPrimary = Color(0xFF071426),
+        primaryContainer = Color(0xFF1E3A8A),
+        onPrimaryContainer = Color(0xFFDBEAFE),
+        secondary = Color(0xFF93C5FD),
+        onSecondary = Color(0xFF071426),
+        secondaryContainer = Color(0xFF172B4A),
+        onSecondaryContainer = Color(0xFFDBEAFE),
+        tertiary = Color(0xFFFBBF24),
+        onTertiary = Color(0xFF271A00),
+        tertiaryContainer = Color(0xFF3A2A00),
+        onTertiaryContainer = Color(0xFFFFE3A8),
+        background = Color(0xFF070D18),
+        onBackground = Color(0xFFF1F5F9),
+        surface = Color(0xFF0E1526),
+        onSurface = Color(0xFFF1F5F9),
+        surfaceVariant = Color(0xFF1A2438),
+        onSurfaceVariant = Color(0xFF9FB0C7),
+        surfaceDim = Color(0xFF070D18),
+        surfaceBright = Color(0xFF1A2438),
+        surfaceContainerLowest = Color(0xFF070D18),
+        surfaceContainerLow = Color(0xFF0B1220),
+        surfaceContainer = Color(0xFF101A2C),
+        surfaceContainerHigh = Color(0xFF152137),
+        surfaceContainerHighest = Color(0xFF1B2A44),
+        outline = Color(0xFF3A4B66),
+        outlineVariant = Color(0xFF22314A),
+        error = Color(0xFFF87171),
+        onError = Color(0xFF2A0A0A),
+        errorContainer = Color(0xFF3B1518),
+        onErrorContainer = Color(0xFFFFDAD6),
+    )
+
 /** [color] with its hue replaced by [hue] (when given) and its saturation scaled; lightness stays. */
 internal fun retint(
     color: Color,

@@ -173,4 +173,8 @@
         <item quantity="other">已复习 %1$d 个词</item>
     </plurals>
     <string name="practice_session_remembered">记住了</string>
+    <string name="practice_dictionary_examples">例句</string>
+    <string name="practice_dictionary_accent_us">美</string>
+    <string name="practice_dictionary_source_youdao">词典：有道</string>
+    <string name="practice_dictionary_read_example">朗读例句</string>
 </resources>

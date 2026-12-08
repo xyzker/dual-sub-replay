@@ -121,9 +121,10 @@ internal const val PAGE_TOKEN_NEEDED_PREFERENCE = "page_token_needed"
 internal const val LOOP_BUTTON_PREFERENCE = "line_loop_button"
 
 /**
- * Study tools → Previous and Next buttons on the subtitle box (lion737, #81, 2026-12-04; owner rule:
- * settings over extra on-screen buttons, so off by default): ⏮ before the line plays the previous line,
- * ⏭ after it plays the next one. ⏮ replaced a ↻ Replay button at lion737's request (2026-12-05).
+ * Study tools → Previous and Next buttons on the subtitle box (lion737, #81, 2026-12-04): ⏮ before
+ * the line plays the previous line, ⏭ after it plays the next one. On by default since the owner
+ * asked for Trancy-like line shortcuts on 2026-12-08, which supersedes the 2026-12-04 choice to
+ * keep extra on-screen buttons off; the switch still turns them off.
  */
 internal const val OVERLAY_LINE_BUTTONS_PREFERENCE = "overlay_line_buttons"
 
@@ -348,7 +349,7 @@ internal data class StudySettings(
     val slowReplay: Boolean = false,
     val slowReplaySpeed: SlowReplaySpeed = SlowReplaySpeed.HALF,
     val loopButton: Boolean = false,
-    val overlayLineButtons: Boolean = false,
+    val overlayLineButtons: Boolean = true,
     val skipSilence: SkipSilence = SkipSilence.OFF,
     val knownWordsMode: KnownWordsMode = KnownWordsMode.OFF,
     val knownWordsAfter: Int = DEFAULT_KNOWN_WORDS_AFTER,
@@ -442,7 +443,7 @@ internal fun readStudySettings(preferences: SharedPreferences): StudySettings =
         slowReplay = preferences.getBoolean(SLOW_REPLAY_PREFERENCE, false),
         slowReplaySpeed = storedSlowReplaySpeed(preferences.getString(SLOW_REPLAY_SPEED_PREFERENCE, null)),
         loopButton = preferences.getBoolean(LOOP_BUTTON_PREFERENCE, false),
-        overlayLineButtons = preferences.getBoolean(OVERLAY_LINE_BUTTONS_PREFERENCE, false),
+        overlayLineButtons = preferences.getBoolean(OVERLAY_LINE_BUTTONS_PREFERENCE, true),
         skipSilence = storedSkipSilence(preferences.getString(SKIP_SILENCE_PREFERENCE, null)),
         knownWordsMode = storedKnownWordsMode(preferences.getString(KNOWN_WORDS_PREFERENCE, null)),
         knownWordsAfter = storedKnownWordsAfter(preferences.getInt(KNOWN_WORDS_AFTER_PREFERENCE, DEFAULT_KNOWN_WORDS_AFTER)),

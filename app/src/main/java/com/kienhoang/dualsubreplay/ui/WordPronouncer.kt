@@ -10,9 +10,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kienhoang.dualsubreplay.R
+import com.kienhoang.dualsubreplay.data.isEnglishLanguage
+import com.kienhoang.dualsubreplay.translation.DictionarySpeech
 import com.kienhoang.dualsubreplay.translation.GOOGLE_SPEECH_ADDRESS_KEY
 import com.kienhoang.dualsubreplay.translation.GoogleWebSpeech
 import com.kienhoang.dualsubreplay.translation.TRANSLATION_ENGINE_PREFERENCE
+import com.kienhoang.dualsubreplay.translation.TranslationEngine
 import com.kienhoang.dualsubreplay.translation.googleAddressMemory
 import com.kienhoang.dualsubreplay.translation.speaksWithGoogle
 import com.kienhoang.dualsubreplay.translation.storedTranslationEngine
@@ -41,6 +44,7 @@ internal class WordPronouncer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val cache = PronunciationCache(File(application.cacheDir, "pronunciation"))
     private val googleSpeech = GoogleWebSpeech(application.googleAddressMemory(GOOGLE_SPEECH_ADDRESS_KEY))
+    private val dictionarySpeech = DictionarySpeech()
     private var speech: Job? = null
 
     /** The word [speech] says, as [pronunciationKey]. */
@@ -123,6 +127,9 @@ internal class WordPronouncer(
     ) {
         preparing?.cancel()
         if (disposed || readPhoneVoice(application)) return
+        // The recorded dictionary voice is fetched when the word is tapped; a Google recording
+        // fetched ahead would play instead of it.
+        if (isEnglishLanguage(language)) return
         val engine = translationEngine()
         val wanted =
             words
@@ -164,6 +171,18 @@ internal class WordPronouncer(
         val volume = readPronunciationVolume(application)
         cache.lookup(word, language)?.let { audio ->
             if (withTimeoutOrNull(15_000) { playSpeechFile(audio, volume) } == true) return PronunciationResult.SPOKEN
+        }
+        if (!readPhoneVoice(application) &&
+            isEnglishLanguage(language) &&
+            translationEngine() == TranslationEngine.GOOGLE_WEB
+        ) {
+            val online = cache.prepare(word, language, extension = "mp3")
+            val recorded = withTimeoutOrNull(15_000) { dictionarySpeech.record(word, language, online) } == true
+            if (recorded) {
+                cache.markReady(word, language)
+                if (withTimeoutOrNull(15_000) { playSpeechFile(online, volume) } == true) return PronunciationResult.SPOKEN
+            }
+            cache.remove(word, language)
         }
         if (!readPhoneVoice(application) && speaksWithGoogle(word, language, translationEngine())) {
             val online = cache.prepare(word, language, extension = "mp3")

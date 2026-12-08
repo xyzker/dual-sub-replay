@@ -81,6 +81,7 @@ import com.kienhoang.dualsubreplay.translation.AI_TRANSLATION_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.AiSubtitleTranslator
 import com.kienhoang.dualsubreplay.translation.AiTranslationModel
 import com.kienhoang.dualsubreplay.translation.DEFAULT_TRANSLATION_ENGINE
+import com.kienhoang.dualsubreplay.translation.DictionaryEntry
 import com.kienhoang.dualsubreplay.translation.GOOGLE_EARLY_CHECK_POLL_MS
 import com.kienhoang.dualsubreplay.translation.GOOGLE_RECHECK_INTERVAL_MS
 import com.kienhoang.dualsubreplay.translation.GOOGLE_TRANSLATE_ADDRESS_KEY
@@ -93,11 +94,13 @@ import com.kienhoang.dualsubreplay.translation.SubtitleTranslator
 import com.kienhoang.dualsubreplay.translation.TRANSLATION_ENGINE_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.TranslationEngine
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
+import com.kienhoang.dualsubreplay.translation.YoudaoDictionary
 import com.kienhoang.dualsubreplay.translation.aiSentences
 import com.kienhoang.dualsubreplay.translation.awaitWithin
 import com.kienhoang.dualsubreplay.translation.googleAddressMemory
 import com.kienhoang.dualsubreplay.translation.googleSlowDetail
 import com.kienhoang.dualsubreplay.translation.googleWaitMs
+import com.kienhoang.dualsubreplay.translation.isEnglishToChineseDictionary
 import com.kienhoang.dualsubreplay.translation.onWifi
 import com.kienhoang.dualsubreplay.translation.storedGoogleWait
 import com.kienhoang.dualsubreplay.translation.storedTranslationEngine
@@ -181,6 +184,7 @@ class AppViewModel internal constructor(
             cacheDirectory = File(application.cacheDir, "google-translations"),
             addressMemory = application.googleAddressMemory(GOOGLE_TRANSLATE_ADDRESS_KEY),
         )
+    private val youdaoDictionary by lazy { YoudaoDictionary() }
     private val aiTranslator = AiSubtitleTranslator(File(application.cacheDir, "ai-translations"))
     private val lineCorrections = LineCorrections(File(application.filesDir, "line-corrections.tsv"))
     private val aiTransport by lazy { AiHttpTransport() }
@@ -1491,6 +1495,25 @@ class AppViewModel internal constructor(
 
     internal suspend fun translateSelection(selection: LearningWordSelection): String =
         translateText(selection.wordLanguage, selection.meaningLanguage, selection.meaningQuery())
+
+    /**
+     * Youdao's rich English → Simplified Chinese dictionary for the word card, while the learner
+     * uses online translation. "On this device only" sends nothing online; a failure returns null, so
+     * the card keeps the app's translated meaning and its existing voice.
+     */
+    internal suspend fun dictionaryEntry(selection: LearningWordSelection): DictionaryEntry? =
+        dictionaryFor(selection.meaningQuery(), selection.wordLanguage, selection.meaningLanguage)
+
+    /** [dictionaryEntry] for the tap bar, which knows the text and its languages, not the whole selection. */
+    internal suspend fun dictionaryFor(
+        text: String,
+        wordLanguage: String,
+        meaningLanguage: String,
+    ): DictionaryEntry? {
+        if (!isEnglishToChineseDictionary(wordLanguage, meaningLanguage)) return null
+        if (_state.value.translationEngine != TranslationEngine.GOOGLE_WEB) return null
+        return youdaoDictionary.lookup(text)
+    }
 
     /** Answers already given for a word in a sentence, so tapping it again costs no request. */
     private val contextMeanings = LruCache<String, String>(CONTEXT_MEANING_CACHE_SIZE)

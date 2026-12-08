@@ -184,4 +184,8 @@
         <item quantity="other">%1$d söz təkrarlandı</item>
     </plurals>
     <string name="practice_session_remembered">Yadda qaldı</string>
+    <string name="practice_dictionary_examples">Nümunələr</string>
+    <string name="practice_dictionary_accent_us">ABŞ</string>
+    <string name="practice_dictionary_source_youdao">Lüğət: Youdao</string>
+    <string name="practice_dictionary_read_example">Nümunəni oxu</string>
 </resources>

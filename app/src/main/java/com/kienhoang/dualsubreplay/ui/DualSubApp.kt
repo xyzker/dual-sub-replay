@@ -142,6 +142,7 @@ fun DualSubApp(
         ankiCard = viewModel::ankiCard,
         translateFrom = viewModel::translateLineText,
         translateAgain = viewModel::translateLineAgain,
+        dictionary = viewModel::dictionaryFor,
     )
     BindLineSoundReplay(webController, state.activeVideoId.takeUnless { state.liveFallback })
     val betaSiteOffer by viewModel.betaSiteOffer.collectAsStateWithLifecycle()
@@ -340,6 +341,11 @@ private fun SelectedWordDialog(
             autoPronounce = state.autoPronounce,
             onTranslateWord = { viewModel.translateSelection(selection) },
             onMeaningInContext = { viewModel.meaningInContext(selection) },
+            onDictionary = { viewModel.dictionaryEntry(selection) },
+            onSpeakText = { text ->
+                webController.pause()
+                pronouncer.speak(text, selection.wordLanguage)
+            },
             onSave = { meaning, online ->
                 viewModel.saveWord(selection, meaning, online, deck)
                 rememberDeck(context, selection.wordLanguage, deck)

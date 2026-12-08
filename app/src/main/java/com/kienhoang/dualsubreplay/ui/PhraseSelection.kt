@@ -19,14 +19,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.magnifier
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -105,6 +108,9 @@ import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.data.learningSourceLanguage
+import com.kienhoang.dualsubreplay.translation.DictionaryEntry
+import com.kienhoang.dualsubreplay.translation.isEnglishToChineseDictionary
+import com.kienhoang.dualsubreplay.ui.theme.dictionaryCardColorScheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -271,6 +277,11 @@ internal class PhraseActions(
     val stopSpeech: () -> Unit = {},
     val speechMessage: () -> String? = { null },
     val translate: (suspend (text: String, translated: Boolean) -> String)? = null,
+    /**
+     * The English → Simplified Chinese dictionary for the bar (2026-12-08): the binder supplies it
+     * only for that pair, so the bar can show its dark look. Null on other screens and lines.
+     */
+    val quickDictionary: (suspend (text: String, translated: Boolean, lineLanguage: String?) -> DictionaryEntry?)? = null,
     /** The selection's meaning in its sentence from the AI, while Meaning in this sentence (AI) is on; null while it is off. */
     val meaningInSentence: (suspend (WordTap) -> ContextMeaning)? = null,
     /** Show first: true puts the meaning in the sentence above the dictionary meaning. */
@@ -403,6 +414,7 @@ internal fun BindPhraseActions(
     ankiCard: ((WordTap, String) -> SavedWord)? = null,
     translateFrom: (suspend (text: String, language: String) -> String)? = null,
     translateAgain: (suspend (SubtitleSegment) -> TranslateAgainResult)? = null,
+    dictionary: (suspend (text: String, wordLanguage: String, meaningLanguage: String) -> DictionaryEntry?)? = null,
 ) {
     val controller = LocalPhraseSelection.current ?: return
     val scope = rememberCoroutineScope()
@@ -448,6 +460,15 @@ internal fun BindPhraseActions(
                 stopSpeech = pronouncer::stop,
                 speechMessage = { pronouncer.message },
                 translate = translate,
+                quickDictionary =
+                    dictionary
+                        ?.takeIf { isEnglishToChineseDictionary(source, target) }
+                        ?.let { lookup ->
+                            { text, translated, lineLanguage ->
+                                val (wordLanguage, meaningLanguage) = quickDictionaryLanguages(translated, lineLanguage, source, target)
+                                lookup(text, wordLanguage, meaningLanguage)
+                            }
+                        },
                 meaningInSentence = meaningInSentence.takeIf { askAi },
                 meaningInSentenceFirst = readMeaningInContextFirst(context),
                 meaningWithDictionary = readDictionaryMeaningShown(context),
@@ -543,6 +564,22 @@ private fun PhraseActions.pronounceLine(
     translated: Boolean,
     lineLanguage: String?,
 ) = if (lineLanguage != null) pronounceIn(text, lineLanguage) else pronounce(text, translated)
+
+/**
+ * The bar's dictionary languages for a selection, as the word card reads them: the line's own
+ * language, and the learner's translation language.
+ */
+internal fun quickDictionaryLanguages(
+    translated: Boolean,
+    lineLanguage: String?,
+    source: String,
+    target: String,
+): Pair<String, String> =
+    when {
+        lineLanguage != null -> lineLanguage to target
+        translated -> target to source
+        else -> source to target
+    }
 
 /** The bar's quick translation of [phrase] from its line's language, or null when there is none. */
 private fun PhraseActions.quickTranslateOf(
@@ -652,6 +689,11 @@ internal fun SelectableSubtitleText(
                     dictionaryNote =
                         japaneseDictionaryNote(dictionaryStatus).takeIf { LanguageAwareTokenizer.isJapanese(text, languageCode) },
                     quickTranslate = controller.actions.quickTranslateOf(text.substring(start, end), translated, lineLanguage),
+                    quickDictionary =
+                        controller.actions.quickDictionary?.let { lookup ->
+                            { lookup(text.substring(start, end), translated, lineLanguage) }
+                        },
+                    onSpeakExample = { text -> controller.actions.pronounceLine(text, translated, lineLanguage) },
                     meaningInSentence =
                         controller.actions.meaningInSentence
                             ?.let { ask -> { ask(phraseTap(text, tokens, words, segment, translated, lineLanguage)) } },
@@ -941,6 +983,8 @@ private fun PhraseActionBar(
     speechMessage: String?,
     @StringRes dictionaryNote: Int?,
     quickTranslate: (suspend () -> String)?,
+    quickDictionary: (suspend () -> DictionaryEntry?)? = null,
+    onSpeakExample: (String) -> Unit = {},
     meaningInSentence: (suspend () -> ContextMeaning)?,
     meaningInSentenceFirst: Boolean,
     withDictionary: Boolean,
@@ -958,6 +1002,8 @@ private fun PhraseActionBar(
     val density = LocalDensity.current
     val meaning = remember(phrase) { QuickMeaning(asking = meaningInSentence != null) }
     val anki = rememberBarAnki(phrase, ankiCard)
+    // The English → Chinese bar keeps the word card's dark navy look over the video, on every app theme.
+    val colors = if (quickDictionary != null) dictionaryCardColorScheme else MaterialTheme.colorScheme
     val minTop = WindowInsets.statusBars.getTop(density)
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -974,81 +1020,87 @@ private fun PhraseActionBar(
             )
         }
     Popup(popupPositionProvider = provider, properties = PopupProperties(focusable = false)) {
-        Surface(
-            modifier = Modifier.widthIn(max = 360.dp).testTag("phrase_action_bar"),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-            shadowElevation = 8.dp,
-        ) {
-            // As wide as its widest line, so the close button sits at the bar's right edge.
-            Column(Modifier.width(IntrinsicSize.Max).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                val actions =
-                    listOf(
-                        PhraseAction(
-                            icon = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                            label = if (copied) R.string.practice_copied else R.string.practice_copy,
-                            tag = "copy",
-                        ) {
-                            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipLabel, copyText))) }
-                            copied = true
-                        },
-                        PhraseAction(Icons.Default.Translate, R.string.practice_translate, "translate", onClick = onTranslate),
-                        PhraseAction(Icons.AutoMirrored.Filled.VolumeUp, R.string.practice_pronounce, "pronounce", onClick = onPronounce),
-                        anki?.action(scope, meaning, meaningInSentenceFirst, withDictionary),
-                        googleTranslateAction(onOpenGoogleTranslate),
-                        onTranslateAgain?.let(::translateAgainAction),
-                    ).filterNotNull()
-                        .shownIn(shown)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    actions.filter { it.inBar }.forEach { action ->
-                        IconButton(
-                            onClick = action.onClick,
-                            enabled = action.enabled,
-                            modifier = Modifier.testTag("phrase_${action.tag}"),
-                        ) {
-                            Icon(action.icon, contentDescription = stringResource(action.label), tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    PhraseActionMenu(actions) { picked ->
+        MaterialTheme(colorScheme = colors) {
+            Surface(
+                modifier = Modifier.widthIn(max = if (quickDictionary != null) 400.dp else 360.dp).testTag("phrase_action_bar"),
+                shape = RoundedCornerShape(20.dp),
+                color = colors.surfaceContainerHighest,
+                contentColor = colors.onSurface,
+                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.45f)),
+                shadowElevation = 8.dp,
+            ) {
+                // As wide as its widest line, so the close button sits at the bar's right edge.
+                Column(Modifier.width(IntrinsicSize.Max).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    val actions =
+                        listOf(
+                            PhraseAction(
+                                icon = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                label = if (copied) R.string.practice_copied else R.string.practice_copy,
+                                tag = "copy",
+                            ) {
+                                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipLabel, copyText))) }
+                                copied = true
+                            },
+                            PhraseAction(Icons.Default.Translate, R.string.practice_translate, "translate", onClick = onTranslate),
+                            PhraseAction(
+                                Icons.AutoMirrored.Filled.VolumeUp,
+                                R.string.practice_pronounce,
+                                "pronounce",
+                                onClick = onPronounce,
+                            ),
+                            anki?.action(scope, meaning, meaningInSentenceFirst, withDictionary),
+                            googleTranslateAction(onOpenGoogleTranslate),
+                            onTranslateAgain?.let(::translateAgainAction),
+                        ).filterNotNull()
+                            .shownIn(shown)
+                    PhraseActionRow(actions, colors.primary, onClose) { picked ->
                         if (picked.tag == TapBarButton.ANKI.tag && !picked.inBar && onAnkiFromList()) shown = shown + TapBarButton.ANKI
                     }
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("phrase_close")) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = stringResource(R.string.practice_clear_selection),
-                            modifier = Modifier.size(18.dp),
+                    reading?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp).testTag("phrase_reading"),
                         )
                     }
-                }
-                reading?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp).testTag("phrase_reading"),
-                    )
-                }
-                quickTranslate?.let { QuickTranslation(phrase, meaning, it, meaningInSentence, meaningInSentenceFirst, withDictionary) }
-                // After Add to Anki: what stopped a send, when the card's sound comes, Send again.
-                anki?.word?.let { WordCardStatusInBar(anki.send, it) }
-                val note =
-                    speechMessage
-                        ?: dictionaryNote?.let { stringResource(it) }
-                note?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                    )
+                    // The dictionary block can be tall; it scrolls inside the cap, the buttons above stay put.
+                    Column(Modifier.heightIn(max = BAR_DICTIONARY_MAX_HEIGHT).verticalScroll(rememberScrollState())) {
+                        if (quickTranslate != null || quickDictionary != null) {
+                            QuickTranslation(
+                                phrase,
+                                meaning,
+                                quickTranslate,
+                                quickDictionary,
+                                onSpeak = onPronounce,
+                                onSpeakExample = onSpeakExample,
+                                meaningInSentence = meaningInSentence,
+                                contextFirst = meaningInSentenceFirst,
+                                withDictionary = withDictionary,
+                            )
+                        }
+                    }
+                    // After Add to Anki: what stopped a send, when the card's sound comes, Send again.
+                    anki?.word?.let { WordCardStatusInBar(anki.send, it) }
+                    val note =
+                        speechMessage
+                            ?: dictionaryNote?.let { stringResource(it) }
+                    note?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+/** How tall the bar's dictionary block may grow before it scrolls; a typical word fits without scrolling. */
+private val BAR_DICTIONARY_MAX_HEIGHT = 320.dp
 
 /** The tap bar's Add to Anki for [tap]'s words, or null while it does not show. */
 private fun barAnkiCard(
@@ -1155,47 +1207,154 @@ private fun PhraseActionMenu(
     }
 }
 
+/** The bar's icons, its ▾ menu and the close ✕, in one row above the meaning. */
+@Composable
+private fun PhraseActionRow(
+    actions: List<PhraseAction>,
+    tint: Color,
+    onClose: () -> Unit,
+    onPicked: (PhraseAction) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        actions.filter { it.inBar }.forEach { action ->
+            IconButton(
+                onClick = action.onClick,
+                enabled = action.enabled,
+                modifier = Modifier.testTag("phrase_${action.tag}"),
+            ) {
+                Icon(action.icon, contentDescription = stringResource(action.label), tint = tint)
+            }
+        }
+        PhraseActionMenu(actions, onPicked)
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onClose, modifier = Modifier.testTag("phrase_close")) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = stringResource(R.string.practice_clear_selection),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
 /**
- * The selection's meaning, shown right in the bar so no extra tap is needed to understand it. While
- * Meaning in this sentence (AI) is on, the AI's meaning in the sentence joins it, in the order
- * Show first picks, as on the word card (lion737, discussion #81, 2026-11-11).
+ * The selection's meaning, shown right in the bar so no extra tap is needed to understand it. An
+ * English word whose meaning language is Simplified Chinese shows the word card's dictionary block
+ * instead (Youdao meanings, IPA, examples), in the same dark look; the plain translation is asked
+ * only when the dictionary has nothing. While Meaning in this sentence (AI) is on, the AI's meaning
+ * in the sentence joins it, in the order Show first picks (lion737, discussion #81, 2026-11-11).
  */
 @Composable
 private fun QuickTranslation(
     word: String,
     state: QuickMeaning,
-    translate: suspend () -> String,
+    translate: (suspend () -> String)?,
+    dictionary: (suspend () -> DictionaryEntry?)? = null,
+    onSpeak: () -> Unit = {},
+    onSpeakExample: (String) -> Unit = {},
     meaningInSentence: (suspend () -> ContextMeaning)?,
     contextFirst: Boolean,
     withDictionary: Boolean = true,
 ) {
+    QuickMeaningLoader(word, state, translate, dictionary, meaningInSentence)
+    val entry = state.entry
+    if (entry != null) {
+        DictionaryMeaningInBar(entry, state, onSpeak, onSpeakExample)
+    } else {
+        PlainMeaningInBar(state, stringResource(R.string.practice_translation_unavailable), contextFirst, withDictionary)
+    }
+}
+
+/** Asks the dictionary, else the translation, and then the AI's meaning in the sentence for the selection. */
+@Composable
+private fun QuickMeaningLoader(
+    word: String,
+    state: QuickMeaning,
+    translate: (suspend () -> String)?,
+    dictionary: (suspend () -> DictionaryEntry?)?,
+    meaningInSentence: (suspend () -> ContextMeaning)?,
+) {
     val unavailable = stringResource(R.string.practice_translation_unavailable)
     LaunchedEffect(word) {
-        state.dictionary =
-            try {
-                translate().ifBlank { null } ?: unavailable
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                unavailable
-            }
-        if (state.dictionary == unavailable) state.failed = true
+        // The dictionary first: when it answers, the bar needs no translation request.
+        val entry = dictionary?.let { safely { it() } }
+        state.entry = entry
+        if (entry != null) {
+            // Add to Anki sends what the word card would save.
+            state.dictionary = entry.summary().ifBlank { null }
+        } else {
+            state.dictionary =
+                if (translate == null) {
+                    null
+                } else {
+                    safely { translate().ifBlank { null } } ?: unavailable
+                }
+            if (state.dictionary == unavailable) state.failed = true
+        }
     }
     if (meaningInSentence != null) {
         LaunchedEffect(word) {
             // Tapping more words grows the selection a word at a time: ask only where it stops.
             delay(QUICK_CONTEXT_MEANING_DELAY_MS)
-            state.inContext =
-                try {
-                    (meaningInSentence() as? ContextMeaning.Found)?.text
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (_: Exception) {
-                    null
-                }
+            state.inContext = safely { (meaningInSentence() as? ContextMeaning.Found)?.text }
             state.asking = false
         }
     }
+}
+
+/** The AI or dictionary answer of one bar effect; a failed request shows nothing, never stops the bar. */
+private suspend fun <T> safely(ask: suspend () -> T): T? =
+    try {
+        ask()
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: Exception) {
+        null
+    }
+
+/** The bar's English → Chinese dictionary block, and the AI's meaning in the sentence under it. */
+@Composable
+private fun DictionaryMeaningInBar(
+    entry: DictionaryEntry,
+    state: QuickMeaning,
+    onSpeak: () -> Unit,
+    onSpeakExample: (String) -> Unit,
+) {
+    DictionaryCard(
+        entry = entry,
+        ipa = entry.ipaUs,
+        loading = false,
+        onSpeak = onSpeak,
+        onSpeakExample = onSpeakExample,
+        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
+        compact = true,
+    )
+    state.inContext?.takeIf { it.isNotBlank() }?.let {
+        Text(
+            stringResource(R.string.practice_meaning_in_sentence_under, it),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp).testTag("phrase_meaning_in_sentence"),
+        )
+    }
+    if (state.asking) {
+        Text(
+            stringResource(R.string.practice_meaning_in_sentence_loading),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp).testTag("phrase_meaning_in_sentence_loading"),
+        )
+    }
+}
+
+/** The plain translated meaning, with the AI's meaning in the sentence in the order Show first picks. */
+@Composable
+private fun PlainMeaningInBar(
+    state: QuickMeaning,
+    unavailable: String,
+    contextFirst: Boolean,
+    withDictionary: Boolean,
+) {
     val dictionary = state.dictionary
     val inContext = state.inContext
     val differs = dictionary != null && dictionary != unavailable && differsFromDictionary(inContext, dictionary)
@@ -1247,6 +1406,9 @@ internal class QuickMeaning(
     asking: Boolean,
 ) {
     var dictionary by mutableStateOf<String?>(null)
+
+    /** The Youdao entry the bar shows instead of the plain translation, on English → Chinese. */
+    var entry by mutableStateOf<DictionaryEntry?>(null)
     var inContext by mutableStateOf<String?>(null)
     var asking by mutableStateOf(asking)
 

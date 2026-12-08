@@ -173,4 +173,8 @@
         <item quantity="other">Đã ôn %1$d từ</item>
     </plurals>
     <string name="practice_session_remembered">Đã nhớ</string>
+    <string name="practice_dictionary_examples">Ví dụ</string>
+    <string name="practice_dictionary_accent_us">Mỹ</string>
+    <string name="practice_dictionary_source_youdao">Từ điển: Youdao</string>
+    <string name="practice_dictionary_read_example">Đọc ví dụ</string>
 </resources>

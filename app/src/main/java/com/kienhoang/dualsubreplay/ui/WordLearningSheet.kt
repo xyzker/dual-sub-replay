@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.data.AnalyzedToken
 import com.kienhoang.dualsubreplay.data.CefrLevel
@@ -31,6 +32,9 @@ import com.kienhoang.dualsubreplay.data.PartOfSpeech
 import com.kienhoang.dualsubreplay.data.savedWordFrom
 import com.kienhoang.dualsubreplay.data.validClipRange
 import com.kienhoang.dualsubreplay.data.wordReading
+import com.kienhoang.dualsubreplay.translation.DictionaryEntry
+import com.kienhoang.dualsubreplay.translation.isEnglishToChineseDictionary
+import com.kienhoang.dualsubreplay.ui.theme.dictionaryCardColorScheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -54,14 +58,18 @@ internal fun WordLearningDialog(
     onMeaningInContext: suspend () -> ContextMeaning = { ContextMeaning.None },
     /** More → Word card settings: opens Settings at Word learning; hidden when null. */
     onOpenSettings: (() -> Unit)? = null,
+    /** Youdao's rich dictionary for the English → Simplified Chinese card; null elsewhere. */
+    onDictionary: (suspend () -> DictionaryEntry?)? = null,
+    /** Reads an example sentence through the same voice as the word. */
+    onSpeakText: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val rich = isEnglishToChineseDictionary(selection.wordLanguage, selection.meaningLanguage)
     val word =
         remember(selection) {
             WordMeaningState(existingWord?.meaning.orEmpty(), readMeaningInContextFirst(context), readDictionaryMeaningShown(context))
         }
     val saving = remember(selection) { WordSaving(saved = existingWord != null) }
-    var characterPage by remember(selection) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val canClip = validClipRange(selection.videoId, selection.segment?.startMs ?: -1, selection.segment?.endMs ?: -1)
     // Settings → Flashcards & Anki → Video example for saved words; a saved word keeps its own choice.
@@ -70,8 +78,15 @@ internal fun WordLearningDialog(
 
     LaunchedEffect(selection) {
         if (autoPronounce) onSpeak()
-        if (existingWord == null) word.load(onTranslateWord, onMeaningInContext) else word.loading = false
+        if (existingWord == null) {
+            word.load(onTranslateWord, onMeaningInContext, onDictionary.takeIf { rich })
+        } else {
+            word.loading = false
+            if (rich) onDictionary?.let { word.loadDictionaryOnly(it) }
+        }
     }
+    val ipaLoaded by EnglishIpa.revision.collectAsState()
+    val ipa = remember(selection, ipaLoaded, word.dictionary) { word.dictionary?.ipaUs ?: wordReading(selection) }
     val save: () -> Unit = {
         saving.saving = true
         scope.launch {
@@ -91,14 +106,77 @@ internal fun WordLearningDialog(
             }
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = if (rich) DialogProperties(usePlatformDefaultWidth = false) else DialogProperties(),
+    ) {
+        val content: @Composable () -> Unit = {
+            WordCardSurface(
+                selection = selection,
+                rich = rich,
+                existing = existingWord != null,
+                ipa = ipa,
+                word = word,
+                saving = saving,
+                send = send,
+                speechMessage = speechMessage,
+                onSpeechSettings = onSpeechSettings,
+                onSpeak = onSpeak,
+                onSpeakText = onSpeakText,
+                onSpeakPart = onSpeakPart,
+                deck = deck,
+                namedDecks = namedDecks,
+                onDeckChange = onDeckChange,
+                save = save,
+                onDismiss = onDismiss,
+                onOpenSettings = onOpenSettings,
+            )
+        }
+        if (rich) {
+            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) { content() }
+        } else {
+            content()
+        }
+    }
+}
+
+/** The card itself: the dark dictionary surface for English → Chinese, or the usual themed one. */
+@Composable
+private fun WordCardSurface(
+    selection: LearningWordSelection,
+    rich: Boolean,
+    existing: Boolean,
+    ipa: String?,
+    word: WordMeaningState,
+    saving: WordSaving,
+    send: WordCardSend?,
+    speechMessage: String?,
+    onSpeechSettings: (() -> Unit)?,
+    onSpeak: () -> Unit,
+    onSpeakText: (String) -> Unit,
+    onSpeakPart: (AnalyzedToken) -> Unit,
+    deck: String?,
+    namedDecks: List<String>,
+    onDeckChange: ((String?) -> Unit)?,
+    save: () -> Unit,
+    onDismiss: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
+) {
+    val colors = if (rich) dictionaryCardColorScheme else MaterialTheme.colorScheme
+    var characterPage by remember(selection) { mutableStateOf<String?>(null) }
+    MaterialTheme(colorScheme = colors) {
         Surface(
-            modifier = Modifier.testTag("word_learning_dialog"),
+            modifier =
+                if (rich) {
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth().testTag("word_learning_dialog")
+                } else {
+                    Modifier.testTag("word_learning_dialog")
+                },
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
+            color = colors.surfaceContainerHigh,
+            tonalElevation = if (rich) 0.dp else 6.dp,
         ) {
-            Column(Modifier.heightIn(max = 560.dp)) {
+            Column(Modifier.heightIn(max = if (rich) 640.dp else 560.dp)) {
                 Column(
                     Modifier
                         .weight(1f, fill = false)
@@ -106,15 +184,43 @@ internal fun WordLearningDialog(
                         .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    WordCardHeader(selection.token.text, onSpeak, onDismiss)
+                    WordCardHeader(
+                        selection.token.text,
+                        onSpeak,
+                        onDismiss,
+                        showSpeaker = !rich || ipa == null,
+                        rich = rich,
+                    )
                     Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val openCharacter = characterPage
                         if (openCharacter != null) {
                             CharacterPage(openCharacter, selection, onBack = { characterPage = null }, onAskedAi = onDismiss)
                             return@Column
                         }
-                        WordMeaningSection(word, selection, enabled = !saving.saving) { saving.saved = false }
-                        WordCardDetails(selection, speechMessage, onSpeechSettings)
+                        if (rich && (ipa != null || word.dictionary != null || word.dictionaryLoading)) {
+                            DictionaryCard(
+                                entry = word.dictionary,
+                                ipa = ipa,
+                                loading = word.dictionaryLoading,
+                                onSpeak = onSpeak,
+                                onSpeakExample = onSpeakText,
+                                compact = true,
+                            )
+                        }
+                        WordMeaningSection(
+                            word,
+                            selection,
+                            enabled = !saving.saving,
+                            rich = rich,
+                            existing = existing,
+                        ) { saving.saved = false }
+                        WordCardDetails(
+                            selection,
+                            speechMessage,
+                            onSpeechSettings,
+                            showPartOfSpeech = !rich,
+                            showIpa = !rich,
+                        )
                         CharacterSection(selection) { characterPage = it }
                         GrammarExplanations(selection)
                         // The deck shows once there is more than the language's own deck to pick.
@@ -199,6 +305,10 @@ private class WordMeaningState(
     var loading by mutableStateOf(true)
     var error by mutableStateOf<Int?>(null)
 
+    /** Youdao's rich entry for the English → Simplified Chinese card; null when it is absent. */
+    var dictionary by mutableStateOf<DictionaryEntry?>(null)
+    var dictionaryLoading by mutableStateOf(false)
+
     val saved: String get() = combinedMeaning(inContext, meaning, contextFirst, withDictionary)
 
     fun edit(text: String) {
@@ -210,6 +320,7 @@ private class WordMeaningState(
     suspend fun load(
         translate: suspend () -> String,
         meaningInContext: suspend () -> ContextMeaning,
+        dictionaryLookup: (suspend () -> DictionaryEntry?)? = null,
     ) = coroutineScope {
         launch {
             contextLoading = true
@@ -219,6 +330,26 @@ private class WordMeaningState(
                 ContextMeaning.None -> Unit
             }
             contextLoading = false
+        }
+        val entry =
+            dictionaryLookup?.let { lookup ->
+                dictionaryLoading = true
+                try {
+                    lookup()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    dictionaryLoading = false
+                }
+            }
+        dictionary = entry
+        if (entry != null) {
+            // The rich meanings are what the learner sees and saves; no second translation is asked.
+            meaning = entry.summary()
+            loading = false
+            return@coroutineScope
         }
         try {
             meaning = translate()
@@ -230,6 +361,20 @@ private class WordMeaningState(
             loading = false
         }
     }
+
+    /** A saved word keeps its saved meaning; opening it still shows the rich dictionary block. */
+    suspend fun loadDictionaryOnly(dictionaryLookup: suspend () -> DictionaryEntry?) {
+        dictionaryLoading = true
+        try {
+            dictionary = dictionaryLookup()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            dictionary = null
+        } finally {
+            dictionaryLoading = false
+        }
+    }
 }
 
 @Composable
@@ -237,22 +382,36 @@ private fun WordMeaningSection(
     word: WordMeaningState,
     selection: LearningWordSelection,
     enabled: Boolean,
+    rich: Boolean,
+    existing: Boolean,
     onEdited: () -> Unit,
 ) {
-    MeaningPanel(
-        meaning = word.meaning,
-        language = languageDisplayName(selection.meaningLanguage, currentInterfaceLocale()),
-        loading = word.loading,
-        enabled = !word.loading && enabled,
-        onChange = {
-            word.edit(it)
-            onEdited()
-        },
-        inContext = word.inContext,
-        contextLoading = word.contextLoading,
-        contextFirst = word.contextFirst,
-        withDictionary = word.withDictionary,
-    )
+    // The rich dictionary block is the meaning to read; only the AI meaning in the sentence is
+    // added below it. A failed Youdao lookup falls back to this panel with its normal settings.
+    // A saved word keeps its own meaning visible under the block, read-only.
+    val richDictionary = rich && word.dictionary != null
+    val showsSaved = richDictionary && existing
+    // While Youdao answers, its own progress line is the only one; the translation fallback waits.
+    val awaitingDictionary = rich && word.dictionary == null && word.dictionaryLoading
+    val showsPanel =
+        !rich || (!awaitingDictionary && (word.dictionary == null || word.inContext != null || showsSaved))
+    if (showsPanel) {
+        MeaningPanel(
+            meaning = word.meaning,
+            language = languageDisplayName(selection.meaningLanguage, currentInterfaceLocale()),
+            loading = word.loading,
+            enabled = !word.loading && enabled,
+            onChange = {
+                word.edit(it)
+                onEdited()
+            },
+            editable = !richDictionary,
+            inContext = word.inContext,
+            contextLoading = word.contextLoading,
+            contextFirst = if (richDictionary) true else word.contextFirst,
+            withDictionary = if (richDictionary) showsSaved else word.withDictionary,
+        )
+    }
     if (word.contextNoKey) {
         Text(
             stringResource(R.string.practice_meaning_in_sentence_no_key),
@@ -391,16 +550,24 @@ private fun WordCardDetails(
     selection: LearningWordSelection,
     speechMessage: String?,
     onSpeechSettings: (() -> Unit)?,
+    showPartOfSpeech: Boolean = true,
+    showIpa: Boolean = true,
 ) {
     val wordLevel = remember(selection) { selection.takeUnless { it.isPhrase }?.let { englishWordLevel(it) } }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(if (selection.isPhrase) R.string.practice_phrase else partOfSpeechLabel(selection.token.partOfSpeech)))
-        wordLevel?.let { LevelBadge(it, stringResource(R.string.practice_word_level_description, it.code), tag = "word_level") }
+    if (showPartOfSpeech || wordLevel != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showPartOfSpeech) {
+                Text(stringResource(if (selection.isPhrase) R.string.practice_phrase else partOfSpeechLabel(selection.token.partOfSpeech)))
+            }
+            wordLevel?.let { LevelBadge(it, stringResource(R.string.practice_word_level_description, it.code), tag = "word_level") }
+        }
     }
     // An English word's IPA comes from bundled data that loads on first use.
-    val ipaLoaded by EnglishIpa.revision.collectAsState()
-    remember(selection, ipaLoaded) { wordReading(selection) }
-        ?.let { Text(it, modifier = Modifier.testTag("word_reading")) }
+    if (showIpa) {
+        val ipaLoaded by EnglishIpa.revision.collectAsState()
+        remember(selection, ipaLoaded) { wordReading(selection) }
+            ?.let { Text(it, modifier = Modifier.testTag("word_reading")) }
+    }
     selection.token.baseForm
         ?.takeIf { !selection.isPhrase && it.isNotBlank() }
         ?.let { Text(stringResource(R.string.practice_dictionary_form, it), modifier = Modifier.testTag("dictionary_form")) }
@@ -422,16 +589,47 @@ private fun WordCardHeader(
     title: String,
     onSpeak: () -> Unit,
     onDismiss: () -> Unit,
+    showSpeaker: Boolean = true,
+    rich: Boolean = false,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f, fill = false))
-            IconButton(onClick = onSpeak, modifier = Modifier.testTag("pronounce_word")) {
-                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.practice_pronounce))
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier.weight(1f).padding(top = if (rich) 16.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                style = if (rich) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
+                fontWeight = if (rich) FontWeight.Bold else null,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f, fill = false).testTag("word_card_title"),
+            )
+            if (showSpeaker) {
+                IconButton(onClick = onSpeak, modifier = Modifier.testTag("pronounce_word")) {
+                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.practice_pronounce))
+                }
             }
         }
-        IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.Top).testTag("close_word_card")) {
-            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.practice_close))
+        if (rich) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surfaceVariant,
+                modifier = Modifier.padding(top = 12.dp),
+            ) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp).testTag("close_word_card")) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.practice_close),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        } else {
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.Top).testTag("close_word_card")) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.practice_close))
+            }
         }
     }
 }

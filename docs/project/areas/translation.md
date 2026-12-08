@@ -14,6 +14,14 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   [spec](../../specs/2026-12-07-offline-languages-on-demand.md)): "Preload translation models
   in background" is off by default, and onboarding, app start and per-video Wi-Fi warm-ups all
   follow it.
+- `translation/YoudaoDictionary.kt` and `translation/DictionarySpeech.kt` serve only the
+  English → Simplified Chinese word card (owner pick 2026-12-08,
+  [spec](../../specs/2026-12-08-english-chinese-dictionary-card.md)): Youdao's `jsonapi` for
+  Chinese meanings, US IPA and bilingual examples, and its `dictvoice` for recorded US audio,
+  with the Free Dictionary API's US recording as the fallback and the existing Google/phone
+  voices after it. They are not a subtitle engine: only the requested word, phrase or example is
+  sent, no redirects, a 512 KiB cap. "On this device only" skips them; "Use the phone's voice" skips
+  only the online voice, not the meanings. `ui/DictionaryCard.kt` draws the answer.
 - `translation/GoogleWebTranslator.kt` is the default engine (Settings →
   Captions & translation → Google Translate, `translation/TranslationEngine.kt`). It calls Google Translate's
   unofficial web endpoints with its own caches, sending upcoming sentences in one batch request

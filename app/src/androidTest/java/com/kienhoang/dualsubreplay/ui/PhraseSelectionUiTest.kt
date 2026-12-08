@@ -33,6 +33,9 @@ import com.kienhoang.dualsubreplay.data.KnownWordsRepository
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
+import com.kienhoang.dualsubreplay.translation.DictionaryEntry
+import com.kienhoang.dualsubreplay.translation.DictionaryExample
+import com.kienhoang.dualsubreplay.translation.DictionaryMeaning
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -68,6 +71,7 @@ class PhraseSelectionUiTest {
         anki: Boolean = false,
         ankiPickedFromList: () -> Boolean = { false },
         translateAgain: ((SubtitleSegment) -> Unit)? = null,
+        dictionary: (suspend () -> DictionaryEntry?)? = null,
     ) {
         val controller = PhraseSelectionController()
         controller.actions =
@@ -79,6 +83,7 @@ class PhraseSelectionUiTest {
                     translatedTexts += text to isTranslated
                     "nghĩa của $text"
                 },
+                quickDictionary = dictionary?.let { lookup -> { _, _, _ -> lookup() } },
                 meaningInSentence =
                     inSentence?.let { meaning ->
                         { tap ->
@@ -239,6 +244,32 @@ class PhraseSelectionUiTest {
         tapWord(original, "looking")
         compose.onNodeWithTag("phrase_quick_translation").assertIsDisplayed()
         compose.onNodeWithTag("phrase_reading").assertDoesNotExist()
+    }
+
+    @Test
+    fun theBarShowsTheDictionaryBlockInsteadOfAPlainTranslation() {
+        val entry =
+            DictionaryEntry(
+                word = "looking",
+                ipaUs = "/ˈlʊkɪŋ/",
+                meanings = listOf(DictionaryMeaning("v.", listOf("看", "寻找"))),
+                examples =
+                    listOf(
+                        DictionaryExample("I'm looking at the map.", "looking", "我在看地图。"),
+                    ),
+            )
+        showCard(dictionary = { entry })
+        tapWord(original, "looking")
+        compose.onNodeWithTag("dictionary_card").assertIsDisplayed()
+        compose.onNodeWithTag("dictionary_ipa").assertIsDisplayed()
+        compose.onNodeWithText("/ˈlʊkɪŋ/").assertIsDisplayed()
+        compose.onNodeWithTag("dictionary_meaning_0").assertIsDisplayed()
+        compose.onNodeWithTag("dictionary_example_0").assertIsDisplayed()
+        // The bar must not ask for a translation when the dictionary answered.
+        compose.onNodeWithTag("phrase_quick_translation").assertDoesNotExist()
+        saveUiEvidence("phrase-bar-dictionary")
+        compose.waitForIdle()
+        assertEquals(0, translatedTexts.size)
     }
 
     @Test

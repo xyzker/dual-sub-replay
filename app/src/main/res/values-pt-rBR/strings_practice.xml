@@ -195,4 +195,8 @@
         <item quantity="other">%1$d palavras revisadas</item>
     </plurals>
     <string name="practice_session_remembered">Lembradas</string>
+    <string name="practice_dictionary_examples">Exemplos</string>
+    <string name="practice_dictionary_accent_us">EUA</string>
+    <string name="practice_dictionary_source_youdao">Dicionário: Youdao</string>
+    <string name="practice_dictionary_read_example">Ler o exemplo</string>
 </resources>

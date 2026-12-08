@@ -173,4 +173,8 @@
         <item quantity="other">%1$d 語を復習しました</item>
     </plurals>
     <string name="practice_session_remembered">覚えていた</string>
+    <string name="practice_dictionary_examples">例文</string>
+    <string name="practice_dictionary_accent_us">米</string>
+    <string name="practice_dictionary_source_youdao">辞書: Youdao</string>
+    <string name="practice_dictionary_read_example">例文を読み上げる</string>
 </resources>

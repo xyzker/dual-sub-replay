@@ -173,4 +173,8 @@
         <item quantity="other">단어 %1$d개 복습 완료</item>
     </plurals>
     <string name="practice_session_remembered">기억함</string>
+    <string name="practice_dictionary_examples">예문</string>
+    <string name="practice_dictionary_accent_us">미</string>
+    <string name="practice_dictionary_source_youdao">사전: Youdao</string>
+    <string name="practice_dictionary_read_example">예문 읽기</string>
 </resources>

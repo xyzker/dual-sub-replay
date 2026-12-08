@@ -77,7 +77,8 @@ class ListenPlaysAndLineButtonsUiTest {
         composeRule.waitForIdle()
         saveUiEvidence("listen-first-pause-after")
         composeRule.onNodeWithTag("overlay_line_buttons_switch").performScrollTo().performClick()
-        assertEquals(true, preferences.getBoolean(OVERLAY_LINE_BUTTONS_PREFERENCE, false))
+        // On by default since the owner's 2026-12-08 request; this tap turns them off and saves it.
+        assertEquals(false, preferences.getBoolean(OVERLAY_LINE_BUTTONS_PREFERENCE, true))
     }
 
     @Test

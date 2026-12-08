@@ -173,4 +173,8 @@
         <item quantity="other">%1$d kata diulang</item>
     </plurals>
     <string name="practice_session_remembered">Diingat</string>
+    <string name="practice_dictionary_examples">Contoh</string>
+    <string name="practice_dictionary_accent_us">AS</string>
+    <string name="practice_dictionary_source_youdao">Kamus: Youdao</string>
+    <string name="practice_dictionary_read_example">Bacakan contoh</string>
 </resources>

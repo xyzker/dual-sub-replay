@@ -2,9 +2,12 @@ package com.kienhoang.dualsubreplay.ui
 
 import android.content.Context
 import com.kienhoang.dualsubreplay.data.SavedWord
+import com.kienhoang.dualsubreplay.data.isEnglishLanguage
+import com.kienhoang.dualsubreplay.translation.DictionarySpeech
 import com.kienhoang.dualsubreplay.translation.GOOGLE_SPEECH_ADDRESS_KEY
 import com.kienhoang.dualsubreplay.translation.GoogleWebSpeech
 import com.kienhoang.dualsubreplay.translation.TRANSLATION_ENGINE_PREFERENCE
+import com.kienhoang.dualsubreplay.translation.TranslationEngine
 import com.kienhoang.dualsubreplay.translation.googleAddressMemory
 import com.kienhoang.dualsubreplay.translation.speaksWithGoogle
 import com.kienhoang.dualsubreplay.translation.storedTranslationEngine
@@ -30,6 +33,7 @@ internal class WordAudioRecorder(
 ) {
     private val application = context.applicationContext
     private val googleSpeech = GoogleWebSpeech(application.googleAddressMemory(GOOGLE_SPEECH_ADDRESS_KEY))
+    private val dictionarySpeech = DictionarySpeech()
     private val directory = File(application.cacheDir, CARD_AUDIO_CACHE_DIRECTORY)
 
     suspend fun record(word: SavedWord): File? = recordText(spokenWord(word.word, word.reading), word.wordLanguage)
@@ -51,6 +55,15 @@ internal class WordAudioRecorder(
             directory.listFiles().orEmpty().forEach { if (now - it.lastModified() > CARD_WORD_AUDIO_MAX_AGE_MS) it.delete() }
         }
         return try {
+            if (!readPhoneVoice(application) &&
+                translationEngine() == TranslationEngine.GOOGLE_WEB &&
+                isEnglishLanguage(language)
+            ) {
+                val online = File(directory, "$name.mp3")
+                val recorded = withTimeoutOrNull(12_000) { dictionarySpeech.record(text, language, online) } == true
+                if (recorded && online.length() > 0) return online
+                online.delete()
+            }
             if (!readPhoneVoice(application) && speaksWithGoogle(text, language, translationEngine())) {
                 val online = File(directory, "$name.mp3")
                 if (googleSpeech.record(text, language, online) && online.length() > 0) return online
