@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -16,10 +15,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
@@ -55,8 +54,6 @@ import com.kienhoang.dualsubreplay.data.AnalyzedToken
 import com.kienhoang.dualsubreplay.data.LanguageAwareTokenizer
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
-import com.kienhoang.dualsubreplay.ui.theme.brandBackground
-import com.kienhoang.dualsubreplay.ui.theme.brandColors
 
 @Composable
 internal fun CompactSubtitleCard(
@@ -116,7 +113,7 @@ internal fun CompactSubtitleCard(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (replayEnabled) ReplayCircle(active, boxed)
+            if (replayEnabled) LineTime(segment.startMs, active, boxed)
             if (replayEnabled) Spacer(Modifier.size(9.dp))
             if (hiddenHint != null) {
                 HiddenLineText(hiddenHint, fontScale, Modifier.weight(1f), onRevealHidden)
@@ -191,38 +188,28 @@ internal fun CompactSubtitleCard(
 }
 
 /**
- * The round play icon at a row's start: filled with the logo's gradient on the playing row. Other rows show a
- * filled circle only with [boxed] lines; flat lines show just the quieter icon.
+ * The line's video time where the round play button used to be (owner request 2026-12-09).
+ * The whole row still replays the line when tapped.
  */
 @Composable
-private fun ReplayCircle(
+private fun LineTime(
+    startMs: Long,
     active: Boolean,
     boxed: Boolean,
 ) {
-    val brand = brandColors()
-    Card(
-        modifier = Modifier.size(34.dp).then(if (active) Modifier.brandBackground(brand, CircleShape) else Modifier),
-        shape = CircleShape,
-        colors =
-            CardDefaults.cardColors(
-                // The playing row's circle shows the logo's gradient drawn behind it.
-                containerColor = if (active || !boxed) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
-            ),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(
-                Icons.Default.PlayArrow,
-                contentDescription = stringResource(R.string.player_replay_paragraph),
-                modifier = Modifier.size(22.dp),
-                tint =
-                    when {
-                        active -> MaterialTheme.colorScheme.onPrimary
-                        boxed -> MaterialTheme.colorScheme.onSurface
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-            )
-        }
-    }
+    Text(
+        text = clockTime(startMs),
+        modifier = Modifier.widthIn(min = 40.dp).testTag("subtitle_line_time"),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+        color =
+            when {
+                active -> MaterialTheme.colorScheme.primary
+                boxed -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        maxLines = 1,
+    )
 }
 
 /**

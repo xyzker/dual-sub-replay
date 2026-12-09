@@ -26,13 +26,17 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
 - Exactly one WebView exists (`SingleYouTubePage` in `ui/YouTubeBrowserScreen.kt`). YouTube tabs (owner request 2026-10-27, [spec](../../specs/2026-10-27-youtube-tabs.md)) are saved addresses (`ui/BrowserTabs.kt`) loaded one at a time into that page, so only the open tab plays; with every tab closed the page leaves composition and an empty page offers a new tab. Holding and dragging a tab row in the menu (`ui/BrowserTabReorder.kt`, [spec](../../specs/2026-12-06-reorder-browser-tabs.md)) reorders `BrowserTabs` without reloading the active page. A tab of another Google account (Settings → YouTube tabs → Use different Google accounts, off by default) replaces the WebView, because a WebView profile must be set before the WebView loads anything (`ui/YouTubeTabAccounts.kt`); use the tab's `tabCookieManager`, never `CookieManager.getInstance()`, in the page. Online replay seeks the native YouTube page video via a JS polling bridge. Replay and online vocabulary examples seek the same page video. Offline video downloading and local Media3 playback are removed; never add a second online player/WebView.
 - Screen-off playback and earphone controls (owner decision 2026-10-13): `playback/WebVideoPlaybackService.kt` is a `mediaPlayback` foreground service owning a media session and notification that only send play/pause/seek scripts to the page video; it is not a second player. The YouTube page is always told it is visible (`WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT`), so videos keep playing with the screen off for every account. See the [spec](../../specs/2026-10-13-background-play-and-earphone-controls.md). While a loop, Repeat, a play mode other than Normal or Skip silence steers a playing video (`StudyOffScreen.steering`), the page poll and the playback request keep running off screen (about once a second), so they keep working with Home or the screen off ([spec](../../specs/2026-11-13-card-sound-places-and-background-loop.md)).
 - Resume where you left (owner report 2026-11-30, [spec](../../specs/2026-11-30-resume-where-you-left.md)): `playback/VideoResume.kt` keeps each video's last time (newest 1,000, own `video_positions` preferences file), saved from the 1-second media poll every 5 s of movement and at once on pause, video change and leaving the screen. A tab loads at its saved time; any other load that starts earlier jumps forward once with the `SeekTo` script. Never trust a tab address's `t=` alone: YouTube keeps a link's `t=` in the page address.
-- Floating subtitles (owner requests 2026-12-09): both the portrait and the landscape
-  box can be dragged to the screen's top edge (0 dp, also outside `Lock to video`); the
-  drag travel matches the visible range so one drag reaches the ends. The box keeps its
-  configured background (`subtitle_box_background`), restored after the owner tried it
-  without one. ⏮ and ⏭ are circular buttons at the middle of the screen's left and right
-  edges, not inside the box; they show after a page or subtitle-box touch for 3 s
-  (`youtubePageTouchAt`) or while YouTube's player controls are visible
+- Floating subtitles (owner requests 2026-12-09, [spec](../../specs/2026-12-09-transcript-panel-whole-text-times-and-overlay-bottom.md)):
+  the portrait, landscape and fullscreen box can be dragged between the screen's top and
+  bottom edges (top 0 dp also outside `Lock to video`; the bottom uses the measured box
+  height, and fullscreen uses its real window height rather than
+  `Configuration.screenHeightDp`). The drag travel matches the visible range so one drag
+  reaches the ends. "Automatically avoid video controls" lifts the box while YouTube's
+  controls show, but fades out over the bottom tenth so the bottom position is reachable.
+  The box keeps its configured background (`subtitle_box_background`), restored after the
+  owner tried it without one. ⏮ and ⏭ are circular buttons at the middle of the screen's
+  left and right edges, not inside the box; they show after a page or subtitle-box touch
+  for 3 s (`youtubePageTouchAt`) or while YouTube's player controls are visible
   (`overlayLineButtonsVisible`). New-word
   and saved-word marks are colored underlines drawn over the subtitle text, never
   per-word background spans.

@@ -43,7 +43,10 @@ Bilibili) is a separate PR and spec.
 
 - No new AI switch, no prefetch while playing (Prepare meanings ahead stays off by default).
 - No change to the model the learner picked; the reply to lion737 asks which model he uses.
-- The playing panel's window (30 s back, 60 s ahead, at most 96 rows) does not change.
+- The playing panel's window (30 s back, 60 s ahead, at most 96 rows) does not change. The
+  panel itself now lists the whole transcript from disk (owner request 2026-12-09, see
+  [the later spec](2026-12-09-transcript-panel-whole-text-times-and-overlay-bottom.md)); the
+  playing window stays this bounded source for translations and word timings.
 - No translation of the whole video while browsing: only the rows on screen once the list rests,
   and everything only when an export with translation asks for it (Google's limits, PR #111).
 

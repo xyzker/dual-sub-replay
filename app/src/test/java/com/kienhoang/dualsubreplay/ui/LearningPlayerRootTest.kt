@@ -300,11 +300,16 @@ class LearningPlayerRootTest {
             fullscreenOverlayTopPaddingDp(0.6f, screenHeight) >
                 fullscreenOverlayTopPaddingDp(0.4f, screenHeight),
         )
-        // Player-control avoidance lifts the box but clamps at the top edge.
+        // Player-control avoidance lifts the box above the middle, but a box parked at the bottom
+        // still reaches the bottom edge (owner report 2026-12-09).
         assertEquals(0, fullscreenOverlayTopPaddingDp(0f, screenHeight, PLAYER_CONTROLS_AVOIDANCE_LIFT_DP))
         assertEquals(
-            fullscreenOverlayDragTravelDp(screenHeight) - PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+            fullscreenOverlayDragTravelDp(screenHeight),
             fullscreenOverlayTopPaddingDp(1f, screenHeight, PLAYER_CONTROLS_AVOIDANCE_LIFT_DP),
+        )
+        assertEquals(
+            fullscreenOverlayTopPaddingDp(0.9f, screenHeight) - PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+            fullscreenOverlayTopPaddingDp(0.9f, screenHeight, PLAYER_CONTROLS_AVOIDANCE_LIFT_DP),
         )
     }
 
@@ -340,6 +345,59 @@ class LearningPlayerRootTest {
         val unlockedBottom = portraitLearningOverlayTopPaddingDp(screenWidth, position = 1f, screenHeightDp = screenHeight, lockToVideo = false)
         assertEquals(0, unlockedTop)
         assertTrue("Unlocked bottom padding should reach lower screen area, was $unlockedBottom", unlockedBottom > 600)
+    }
+
+    @Test
+    fun aMeasuredBoxPutsPositionOneOnTheScreensBottomEdge() {
+        val screenHeight = 800
+        val boxHeight = 66
+        val portrait =
+            portraitLearningOverlayTopPaddingDp(
+                screenWidthDp = 393,
+                position = 1f,
+                screenHeightDp = screenHeight,
+                overlayHeightDp = boxHeight,
+            )
+        assertEquals(screenHeight - boxHeight, portrait)
+        assertEquals(
+            portrait,
+            portraitOverlayDragTravelDp(393, screenHeight, lockToVideo = false, overlayHeightDp = boxHeight),
+        )
+
+        val landscape = landscapeOverlayTopPaddingDp(1f, screenHeight, overlayHeightDp = boxHeight)
+        assertEquals(screenHeight - boxHeight - 24, landscape)
+        assertEquals(landscape, landscapeOverlayDragTravelDp(screenHeight, overlayHeightDp = boxHeight))
+
+        val fullscreen = fullscreenOverlayTopPaddingDp(1f, screenHeight, overlayHeightDp = boxHeight)
+        assertEquals(screenHeight - boxHeight, fullscreen)
+        assertEquals(fullscreen, fullscreenOverlayDragTravelDp(screenHeight, overlayHeightDp = boxHeight))
+        // The player-controls lift must not keep a box parked at the bottom off the bottom edge.
+        assertEquals(
+            screenHeight - boxHeight,
+            fullscreenOverlayTopPaddingDp(
+                1f,
+                screenHeight,
+                controlsLiftDp = PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+                overlayHeightDp = boxHeight,
+            ),
+        )
+    }
+
+    @Test
+    fun theControlsLiftFadesOutAtTheBottom() {
+        assertEquals(PLAYER_CONTROLS_AVOIDANCE_LIFT_DP, controlsLiftForPosition(PLAYER_CONTROLS_AVOIDANCE_LIFT_DP, 0.5f))
+        assertEquals(0, controlsLiftForPosition(PLAYER_CONTROLS_AVOIDANCE_LIFT_DP, 1f))
+        assertTrue(controlsLiftForPosition(PLAYER_CONTROLS_AVOIDANCE_LIFT_DP, 0.95f) in 1..PLAYER_CONTROLS_AVOIDANCE_LIFT_DP - 1)
+        assertEquals(0, controlsLiftForPosition(0, 0.5f))
+    }
+
+    @Test
+    fun anUnmeasuredBoxKeepsTheOldEstimate() {
+        assertEquals(800 - 120, portraitLearningOverlayTopPaddingDp(393, position = 1f, screenHeightDp = 800))
+        assertEquals(
+            FULLSCREEN_OVERLAY_ESTIMATED_HEIGHT_DP,
+            800 - fullscreenOverlayDragTravelDp(800),
+        )
     }
 }
 

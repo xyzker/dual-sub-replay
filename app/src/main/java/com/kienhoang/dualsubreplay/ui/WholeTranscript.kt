@@ -85,6 +85,30 @@ internal class WholeTranscript(
     }
 
     /**
+     * Every row's own translation for the rows in [indices], splitting a sentence's one
+     * translation across its display rows like the playing window does. The panel uses this
+     * for rows the learner scrolled to outside the playing window.
+     */
+    suspend fun translateRows(indices: IntRange): Map<Int, String> {
+        val rows = indices.mapNotNull { index -> row(index)?.let { index to it } }
+        val missing = rows.map { sentenceText(it.second) }.filter { text -> knownText(text) == null }.distinct()
+        translateTexts(missing)
+        return rows
+            .mapNotNull { (index, row) ->
+                val translation = knownTranslation(row) ?: return@mapNotNull null
+                val sentence = row.sentence
+                val text =
+                    if (sentence == null) {
+                        translation
+                    } else {
+                        translationSlices(translation, sentence.text.length, sentence.cuts)
+                            .getOrElse(sentence.index) { translation }
+                    }
+                index to text
+            }.toMap()
+    }
+
+    /**
      * Every row's time and text (at most [MAX_TIMED_LINES]), to place a playlist's song lyrics by
      * matching them against these captions ([alignLyrics]); null once the video changed.
      */
@@ -293,4 +317,24 @@ internal fun srtTime(ms: Long): String {
     val seconds = (clamped % 60_000) / 1_000
     val millis = clamped % 1_000
     return String.format(Locale.ROOT, "%02d:%02d:%02d,%03d", hours, minutes, seconds, millis)
+}
+
+/** Consecutive list indices joined into runs, so each run can be translated in one go. */
+internal fun contiguousRanges(indices: List<Int>): List<IntRange> {
+    if (indices.isEmpty()) return emptyList()
+    val sorted = indices.distinct().sorted()
+    val ranges = mutableListOf<IntRange>()
+    var start = sorted.first()
+    var end = start
+    for (index in sorted.drop(1)) {
+        if (index == end + 1) {
+            end = index
+        } else {
+            ranges += start..end
+            start = index
+            end = index
+        }
+    }
+    ranges += start..end
+    return ranges
 }

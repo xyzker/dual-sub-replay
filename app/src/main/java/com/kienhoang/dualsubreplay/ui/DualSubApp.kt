@@ -60,6 +60,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +71,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -106,6 +110,9 @@ import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import com.kienhoang.dualsubreplay.ui.theme.brandColors
 import com.kienhoang.dualsubreplay.ui.theme.brandTint
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -1142,18 +1149,28 @@ internal fun SubtitleTimeline(
     onReplay: (SubtitleSegment) -> Unit,
     dictation: DictationState? = null,
 ) {
+    val wholeTranscript = LocalWholeTranscript.current?.transcript?.collectAsState()?.value
+    val window = state.segments
+    val windowStartId = window.firstOrNull()?.id?.toInt() ?: 0
+    val windowEndId = window.lastOrNull()?.id?.toInt() ?: -1
+    // The whole transcript of the video, read a page at a time like the Whole transcript sheet;
+    // the playing window still supplies its translated rows and word timings.
+    val usesWholeRows = wholeTranscript != null && windowStartId + window.size <= wholeTranscript.size
+    val rowCount = if (usesWholeRows) wholeTranscript.size else window.size
+    val activeIndex =
+        (
+            if (usesWholeRows) window.getOrNull(state.currentIndex)?.id?.toInt() else state.currentIndex
+        )?.takeIf { it in 0 until rowCount } ?: -1
+    val windowRange = if (usesWholeRows && windowEndId >= windowStartId) windowStartId..windowEndId else IntRange.EMPTY
     // When the panel is recreated after being closed, start the lazy list at the
     // current transcript row instead of item 0. This prevents long videos from
     // visibly walking through hundreds of rows before catching up.
-    val initialItemIndex = state.currentIndex
-        .coerceAtLeast(0)
-        .coerceAtMost(state.segments.lastIndex.coerceAtLeast(0))
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialItemIndex)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = activeIndex.coerceAtLeast(0))
     val browsing = rememberLearnerBrowsing(listState)
     val centre = state.transcriptFollow == TranscriptFollow.CENTER
-    FollowPlayingRow(listState, state, browsing, centre)
+    FollowPlayingRow(listState, activeIndex, browsing, centre)
 
-    KeepActiveRowOnScreen(listState, state.currentIndex)
+    KeepActiveRowOnScreen(listState, activeIndex)
     PrepareUpcomingTokens(
         segments = state.segments,
         currentIndex = state.currentIndex,
@@ -1173,74 +1190,189 @@ internal fun SubtitleTimeline(
     val lineLoop = LocalLineLoop.current?.takeIf { !tvLayout && rememberStudySettings().value.loopButton }
     val activeRowFocus = remember { FocusRequester() }
     val fontScale = if (tvLayout) state.fontScale * TV_TEXT_SCALE else state.fontScale
-    BindTvPanelFocus(tvLayout, activeRowFocus, state.currentIndex)
+    BindTvPanelFocus(tvLayout, activeRowFocus, activeIndex)
     val onLight = appThemeIsLight()
     val originalColor = effectiveOriginalColor(state, onLight)
     val translatedColor = effectiveTranslatedColor(state, onLight)
     val highlightColor = effectiveHighlightColor(state, onLight)
+    val translations = remember(wholeTranscript) { mutableStateMapOf<Int, String>() }
+    TranslateTranscriptRowsOnScreen(
+        listState = listState,
+        transcript = wholeTranscript,
+        windowRange = windowRange,
+        translations = translations,
+        enabled = usesWholeRows && showTranslation && !hiding.active,
+    )
     Box(Modifier.fillMaxSize().onFocusChanged { if (tvLayout) TvRemoteKeys.panelFocused = it.hasFocus }) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("subtitle_timeline_list"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            itemsIndexed(state.segments, key = { _, segment -> segment.id }) { index, segment ->
-                val active = index == state.currentIndex
-                val hidden = hiding.hidden(segment.id)
-                val reveal = hiding.revealAction(segment.id)
-                CompactSubtitleCard(
-                    hiddenHint =
-                        when {
-                            !hidden -> null
-                            hiding.hinted(segment.id) -> DictationCheck.hintText(segment.originalText, sourceLanguage)
-                            else -> DictationCheck.hiddenDots(segment.originalText, sourceLanguage)
-                        },
-                    onRevealHidden = reveal.takeIf { !tvLayout },
-                    onHideLine = hiding.hideAction(segment.id).takeIf { !tvLayout },
-                    segment = segment,
+            items(count = rowCount, key = { it }) { index ->
+                TimelineRow(
+                    index = index,
+                    window = window,
+                    windowStartId = windowStartId,
+                    usesWholeRows = usesWholeRows,
+                    wholeTranscript = wholeTranscript,
+                    translations = translations,
+                    activeIndex = activeIndex,
+                    hiding = hiding,
+                    state = state,
+                    tvLayout = tvLayout,
                     showOriginal = showOriginal,
                     showTranslation = showTranslation,
-                    translationPosition = state.translationPosition,
-                    active = active,
+                    sourceLanguage = sourceLanguage,
+                    activeWordIndex = activeWordIndex,
                     fontScale = fontScale,
-                    onReplay = panelRowTap(tvLayout, reveal, openTvWords = { tvLine = segment }, replay = { onReplay(segment) }),
-                    focusModifier = if (active) Modifier.focusRequester(activeRowFocus) else Modifier,
-                    // Only the active row draws the spoken word. Giving the others a constant lets them
-                    // skip recomposition each time the highlighted word moves.
-                    activeWordIndex = if (active) activeWordIndex else -1,
                     originalColor = originalColor,
                     translatedColor = translatedColor,
                     highlightColor = highlightColor,
-                    wordLearningEnabled = state.wordLearningEnabled,
-                    wordLearningTarget = state.wordLearningTarget,
-                    wordLearningActiveOnly = state.wordLearningActiveOnly,
-                    tapToLearnEnabled = state.tapToLearnEnabled,
-                    resolvedSourceLanguage = sourceLanguage,
-                    targetLanguage = state.targetLanguage,
-                    isDownloadingTranslationModel = state.isDownloadingTranslationModel,
-                    translationUnavailable = state.translationError != null,
+                    activeRowFocus = activeRowFocus,
+                    lineLoop = lineLoop,
                     onWordClick = onWordClick,
-                    thirdText = if (showTranslation) state.thirdLineFor(segment) else null,
-                    thirdLanguage = state.thirdLines.language,
-                    loop =
-                        lineLoop?.let { loop ->
-                            val looping = loop.lineId == segment.id
-                            if (active || looping) LineLoopButton(looping) { loop.toggle(segment.id) } else null
-                        },
+                    onReplay = onReplay,
+                    onTvLine = { tvLine = it },
                 )
             }
         }
         JumpBackPill(
             listState = listState,
-            target = state.currentIndex,
-            startMs = state.segments.getOrNull(state.currentIndex)?.startMs,
+            target = activeIndex,
+            startMs = window.getOrNull(state.currentIndex)?.startMs,
             modifier = Modifier.align(Alignment.BottomCenter),
             browsing = browsing,
             centre = centre,
         )
     }
     tvLine?.let { TvLineWords(it, state.resolvedSourceLanguage ?: state.sourcePreference, onReplay, onWordClick) { tvLine = null } }
+}
+
+/**
+ * One transcript row. Rows near playback come from the playing window with their translations;
+ * rows further away are read from the whole transcript a page at a time and translated once the
+ * list rests (see [TranslateTranscriptRowsOnScreen]).
+ */
+@Composable
+private fun TimelineRow(
+    index: Int,
+    window: List<SubtitleSegment>,
+    windowStartId: Int,
+    usesWholeRows: Boolean,
+    wholeTranscript: WholeTranscript?,
+    translations: Map<Int, String>,
+    activeIndex: Int,
+    hiding: PanelLineHiding,
+    state: DualSubUiState,
+    tvLayout: Boolean,
+    showOriginal: Boolean,
+    showTranslation: Boolean,
+    sourceLanguage: String,
+    activeWordIndex: Int,
+    fontScale: Float,
+    originalColor: Color,
+    translatedColor: Color,
+    highlightColor: Color,
+    activeRowFocus: FocusRequester,
+    lineLoop: LineLoop?,
+    onWordClick: (WordTap) -> Unit,
+    onReplay: (SubtitleSegment) -> Unit,
+    onTvLine: (SubtitleSegment) -> Unit,
+) {
+    val windowRow =
+        if (usesWholeRows) {
+            window.getOrNull(index - windowStartId)?.takeIf { it.id.toInt() == index }
+        } else {
+            window.getOrNull(index)
+        }
+    val pageRow by produceState<SubtitleSegment?>(null, wholeTranscript, index, windowRow) {
+        value = if (windowRow == null) wholeTranscript?.row(index) else null
+    }
+    val row = windowRow ?: pageRow ?: return
+    val translation = windowRow?.translatedText ?: translations[index]
+    val segment =
+        if (translation != null && row.translatedText == null) row.copy(translatedText = translation) else row
+    val active = index == activeIndex
+    val hidden = hiding.hidden(segment.id)
+    val reveal = hiding.revealAction(segment.id)
+    CompactSubtitleCard(
+        hiddenHint =
+            when {
+                !hidden -> null
+                hiding.hinted(segment.id) -> DictationCheck.hintText(segment.originalText, sourceLanguage)
+                else -> DictationCheck.hiddenDots(segment.originalText, sourceLanguage)
+            },
+        onRevealHidden = reveal.takeIf { !tvLayout },
+        onHideLine = hiding.hideAction(segment.id).takeIf { !tvLayout },
+        segment = segment,
+        showOriginal = showOriginal,
+        showTranslation = showTranslation && (windowRow != null || translation != null),
+        translationPosition = state.translationPosition,
+        active = active,
+        fontScale = fontScale,
+        onReplay = panelRowTap(tvLayout, reveal, openTvWords = { onTvLine(segment) }, replay = { onReplay(segment) }),
+        focusModifier = if (active) Modifier.focusRequester(activeRowFocus) else Modifier,
+        // Only the active row draws the spoken word. Giving the others a constant lets them
+        // skip recomposition each time the highlighted word moves.
+        activeWordIndex = if (active) activeWordIndex else -1,
+        originalColor = originalColor,
+        translatedColor = translatedColor,
+        highlightColor = highlightColor,
+        wordLearningEnabled = state.wordLearningEnabled,
+        wordLearningTarget = state.wordLearningTarget,
+        wordLearningActiveOnly = state.wordLearningActiveOnly,
+        tapToLearnEnabled = state.tapToLearnEnabled,
+        resolvedSourceLanguage = sourceLanguage,
+        targetLanguage = state.targetLanguage,
+        isDownloadingTranslationModel = state.isDownloadingTranslationModel,
+        translationUnavailable = state.translationError != null,
+        onWordClick = onWordClick,
+        thirdText = if (showTranslation) state.thirdLineFor(segment) else null,
+        thirdLanguage = state.thirdLines.language,
+        loop =
+            lineLoop?.let { loop ->
+                val looping = loop.lineId == segment.id
+                if (active || looping) LineLoopButton(looping) { loop.toggle(segment.id) } else null
+            },
+    )
+}
+
+/** Translations of whole-transcript rows kept around the viewport; a page read re-adds them after a jump. */
+private const val PANEL_TRANSLATIONS_KEPT = 400
+
+/**
+ * Translates the whole-transcript rows the learner scrolled to, once the list rests, so a fast
+ * scroll asks nothing. Rows near playback keep the playing window's own translations; memory and
+ * requests stay bounded, the same rule the Whole transcript sheet follows.
+ */
+@Composable
+private fun TranslateTranscriptRowsOnScreen(
+    listState: LazyListState,
+    transcript: WholeTranscript?,
+    windowRange: IntRange,
+    translations: MutableMap<Int, String>,
+    enabled: Boolean,
+) {
+    LaunchedEffect(transcript, listState, windowRange.first, windowRange.last, enabled) {
+        if (transcript == null || !enabled) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
+            .distinctUntilChanged()
+            .collectLatest { visible ->
+                val missing = visible.filter { index -> index !in windowRange && translations[index] == null }
+                if (missing.isEmpty()) return@collectLatest
+                delay(TRANSLATE_AFTER_SCROLL_MS)
+                contiguousRanges(missing).forEach { range ->
+                    translations.putAll(transcript.translateRows(range))
+                }
+                // Scrolling through a long video must not keep every seen translation in memory.
+                if (translations.size > PANEL_TRANSLATIONS_KEPT) {
+                    val keep = (visible.first() - PANEL_TRANSLATIONS_KEPT / 2)..(visible.last() + PANEL_TRANSLATIONS_KEPT / 2)
+                    translations.keys.removeAll { it !in keep }
+                }
+            }
+    }
 }
 
 /**
@@ -1307,16 +1439,15 @@ private fun panelRowTap(
 @Composable
 private fun FollowPlayingRow(
     listState: LazyListState,
-    state: DualSubUiState,
+    target: Int,
     browsing: State<Boolean>,
     centre: Boolean,
 ) {
     val previousIndex = remember { mutableIntStateOf(-1) }
-    LaunchedEffect(state.currentIndex, state.segments.firstOrNull()?.id, centre) {
-        val target = state.currentIndex
+    LaunchedEffect(target, centre) {
         if (target < 0) return@LaunchedEffect
-        // IDs remain global when the local window shifts or jumps hours ahead.
-        val globalIndex = state.segments.getOrNull(target)?.id?.toInt() ?: return@LaunchedEffect
+        // The list is the whole transcript when it is loaded, so its index is the row's store id.
+        val globalIndex = target
         val lastIndex = previousIndex.intValue
         previousIndex.intValue = globalIndex
         if (listState.isScrollInProgress) {

@@ -57,6 +57,27 @@ class WholeTranscriptTest {
         }
 
     @Test
+    fun eachRowOfASentenceGetsItsOwnSliceOfTheTranslation() =
+        runBlocking {
+            val whole = transcript()
+            val shown = whole.translateRows(0..2)
+            assertEquals(setOf(0, 1, 2), shown.keys)
+            assertEquals("vi: Hello there.", "${shown[0]} ${shown[1]}")
+            assertEquals("vi: Good night.", shown[2])
+            assertEquals(listOf(listOf("Hello there.", "Good night.")), prefetched)
+            // Scrolling back asks nothing again.
+            whole.translateRows(0..2)
+            assertEquals(2, asked.size)
+        }
+
+    @Test
+    fun listIndicesAreJoinedIntoConsecutiveRanges() {
+        assertEquals(emptyList<IntRange>(), contiguousRanges(emptyList()))
+        assertEquals(listOf(3..3), contiguousRanges(listOf(3, 3)))
+        assertEquals(listOf(2..4, 9..10), contiguousRanges(listOf(2, 9, 3, 10, 4)))
+    }
+
+    @Test
     fun searchFindsRowsIgnoringCase() =
         runBlocking {
             val whole = transcript()

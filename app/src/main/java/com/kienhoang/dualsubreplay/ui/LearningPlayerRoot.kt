@@ -186,21 +186,36 @@ internal fun fullscreenOverlayVerticalPosition(
 /** Bottom margin the landscape overlay keeps when it is parked at the lower end. */
 private const val LANDSCAPE_OVERLAY_EDGE_MARGIN_DP = 24
 
+/**
+ * The box's own height once it has been measured; the old per-font estimate is only a
+ * first-frame fallback. Position 1 parks the box's bottom edge on the screen's bottom edge
+ * (owner request 2026-12-09), so the travel must use the real height.
+ */
+private fun overlayHeightOrEstimateDp(
+    overlayHeightDp: Int,
+    estimateDp: Int,
+): Int = overlayHeightDp.takeIf { it > 0 } ?: estimateDp
+
 /** How far the landscape overlay can travel from the top edge to its lowest position. */
 internal fun landscapeOverlayDragTravelDp(
     screenHeightDp: Int,
     fontScale: Float = 1f,
+    overlayHeightDp: Int = 0,
 ): Int =
-    (screenHeightDp - fullscreenOverlayEstimatedHeightDp(fontScale) - LANDSCAPE_OVERLAY_EDGE_MARGIN_DP)
-        .coerceAtLeast(60)
+    (
+        screenHeightDp -
+            overlayHeightOrEstimateDp(overlayHeightDp, fullscreenOverlayEstimatedHeightDp(fontScale)) -
+            LANDSCAPE_OVERLAY_EDGE_MARGIN_DP
+    ).coerceAtLeast(60)
 
-/** 0 = the screen's top edge, 1 = the lowest landscape position. */
+/** 0 = the screen's top edge, 1 = the box's bottom on the lowest landscape position. */
 internal fun landscapeOverlayTopPaddingDp(
     position: Float,
     screenHeightDp: Int,
     fontScale: Float = 1f,
+    overlayHeightDp: Int = 0,
 ): Int =
-    (landscapeOverlayDragTravelDp(screenHeightDp, fontScale) * normalizeOverlayVerticalPosition(position))
+    (landscapeOverlayDragTravelDp(screenHeightDp, fontScale, overlayHeightDp) * normalizeOverlayVerticalPosition(position))
         .roundToInt()
 
 /** The drag distance that moves the portrait box from its top to its lowest position. */
@@ -208,10 +223,11 @@ internal fun portraitOverlayDragTravelDp(
     screenWidthDp: Int,
     screenHeightDp: Int,
     lockToVideo: Boolean,
+    overlayHeightDp: Int = 0,
 ): Int =
     (
-        portraitLearningOverlayTopPaddingDp(screenWidthDp, 1f, screenHeightDp, lockToVideo) -
-            portraitLearningOverlayTopPaddingDp(screenWidthDp, 0f, screenHeightDp, lockToVideo)
+        portraitLearningOverlayTopPaddingDp(screenWidthDp, 1f, screenHeightDp, lockToVideo, overlayHeightDp) -
+            portraitLearningOverlayTopPaddingDp(screenWidthDp, 0f, screenHeightDp, lockToVideo, overlayHeightDp)
     ).coerceAtLeast(1)
 
 internal fun overlayPositionAfterDrag(
@@ -244,6 +260,24 @@ internal fun overlayHorizontalShiftPx(
     return (fraction * freeSpace).roundToInt()
 }
 
+/** The controls lift fades out over the last tenth of the range, so a box parked at the bottom reaches the edge. */
+private const val CONTROLS_LIFT_FADE_FRACTION = 0.1f
+
+/**
+ * "Automatically avoid video controls" lifts the box while YouTube's controls show. Near the bottom
+ * the lift fades out (owner report 2026-12-09): a box dragged to position 1 must reach the bottom
+ * edge instead of stopping a lift's height above it.
+ */
+internal fun controlsLiftForPosition(
+    liftDp: Int,
+    position: Float,
+): Int {
+    if (liftDp <= 0) return 0
+    val normalized = normalizeOverlayVerticalPosition(position)
+    val fade = ((1f - normalized) / CONTROLS_LIFT_FADE_FRACTION).coerceIn(0f, 1f)
+    return (liftDp * fade).roundToInt()
+}
+
 /**
  * Fullscreen lets the box travel across the entire screen height (issue #26). Top alignment
  * parks position 0 exactly at the top edge instead of leaving the estimated-height gap.
@@ -253,10 +287,12 @@ internal fun fullscreenOverlayTopPaddingDp(
     screenHeightDp: Int,
     controlsLiftDp: Int = 0,
     fontScale: Float = 1f,
+    overlayHeightDp: Int = 0,
 ): Int {
-    val usable = fullscreenOverlayDragTravelDp(screenHeightDp, fontScale)
+    val usable = fullscreenOverlayDragTravelDp(screenHeightDp, fontScale, overlayHeightDp)
     val normalized = normalizeOverlayVerticalPosition(position)
-    return (usable * normalized - controlsLiftDp)
+    val lift = controlsLiftForPosition(controlsLiftDp, normalized)
+    return (usable * normalized - lift)
         .roundToInt()
         .coerceIn(0, usable)
 }
@@ -268,7 +304,12 @@ internal fun fullscreenOverlayEstimatedHeightDp(fontScale: Float): Int =
 internal fun fullscreenOverlayDragTravelDp(
     screenHeightDp: Int,
     fontScale: Float = 1f,
-): Int = (screenHeightDp.coerceAtLeast(240) - fullscreenOverlayEstimatedHeightDp(fontScale)).coerceAtLeast(60)
+    overlayHeightDp: Int = 0,
+): Int =
+    (
+        screenHeightDp.coerceAtLeast(240) -
+            overlayHeightOrEstimateDp(overlayHeightDp, fullscreenOverlayEstimatedHeightDp(fontScale))
+    ).coerceAtLeast(60)
 
 internal fun playerControlsAvoidanceLiftDp(
     enabled: Boolean,
@@ -295,6 +336,7 @@ internal fun portraitLearningOverlayTopPaddingDp(
     position: Float = DEFAULT_OVERLAY_VERTICAL_POSITION,
     screenHeightDp: Int = 0,
     lockToVideo: Boolean = false,
+    overlayHeightDp: Int = 0,
 ): Int {
     val width = screenWidthDp.coerceAtLeast(0).toFloat()
     val estimatedVideoBottom = 56f + width * 9f / 16f
@@ -303,13 +345,17 @@ internal fun portraitLearningOverlayTopPaddingDp(
     val minimumTop = if (lockToVideo) 84f else 0f
     val normalized = normalizeOverlayVerticalPosition(position)
     return if (lockToVideo || screenHeightDp <= 0) {
-        val maximumTop = (estimatedVideoBottom - 80f).coerceAtLeast(minimumTop)
+        // Locked, the box stays over the video; the old 80 dp room keeps its range, and a taller
+        // measured box takes its own room instead so it cannot spill over the video's bottom.
+        val maximumTop = (estimatedVideoBottom - maxOf(80f, overlayHeightDp.toFloat())).coerceAtLeast(minimumTop)
         (minimumTop + (maximumTop - minimumTop) * normalized)
             .roundToInt()
             .coerceIn(minimumTop.toInt(), 320)
     } else {
-        // Free movement anywhere across the screen in portrait (YouTube Shorts & full-screen vertical drag)
-        val maximumTop = (screenHeightDp - 120f).coerceAtLeast(minimumTop)
+        // Free movement anywhere across the screen in portrait; position 1 puts the box's
+        // bottom edge on the screen's bottom edge (owner request 2026-12-09).
+        val bottomRoom = overlayHeightOrEstimateDp(overlayHeightDp, 120).toFloat()
+        val maximumTop = (screenHeightDp - bottomRoom).coerceAtLeast(minimumTop)
         (minimumTop + (maximumTop - minimumTop) * normalized)
             .roundToInt()
             .coerceIn(minimumTop.toInt(), (screenHeightDp - 60).coerceAtLeast(minimumTop.toInt()))
@@ -406,6 +452,13 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
         )
     }
     var restoreTranscriptAfterAutomaticOverlay by remember { mutableStateOf(false) }
+    // The floating box's measured height, so position 1 can put its bottom edge on the screen's bottom.
+    // The fullscreen box has its own, because both are composed and their widths (and heights) differ.
+    var overlayHeightDp by remember { mutableIntStateOf(0) }
+    var fullscreenOverlayHeightDp by remember { mutableIntStateOf(0) }
+    // Fullscreen is a window over the whole display while configuration.screenHeightDp leaves the
+    // (hidden) system bars out, so its measured window height is the real bottom edge.
+    var fullscreenOverlayParentHeightDp by remember { mutableIntStateOf(0) }
     var settingsRequestId by remember { mutableLongStateOf(0L) }
     var navigationOpen by remember { mutableStateOf(false) }
 
@@ -638,13 +691,14 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             orientation = configuration.orientation,
         )
     // Fullscreen landscape defaults close to the top and position 0 reaches the exact top edge.
-    val fullscreenTopPadding =
+    val fullscreenTopPaddingDp =
         fullscreenOverlayTopPaddingDp(
             position = fullscreenVerticalPosition,
-            screenHeightDp = configuration.screenHeightDp,
+            screenHeightDp = fullscreenOverlayParentHeightDp.takeIf { it > 0 } ?: configuration.screenHeightDp,
             controlsLiftDp = controlsLiftDp,
             fontScale = state.fontScale,
-        ).dp
+            overlayHeightDp = fullscreenOverlayHeightDp,
+        )
     val subtitleBoxBackgroundColor = subtitleBoxBackgroundColor(subtitleBoxBackgroundKey)
 
     val fullscreenLearningOverlay: @Composable BoxScope.() -> Unit = {
@@ -681,7 +735,9 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
-                            .padding(start = 20.dp, end = 20.dp, top = fullscreenTopPadding),
+                            .padding(start = 20.dp, end = 20.dp, top = fullscreenTopPaddingDp.dp),
+                    onHeightChange = { fullscreenOverlayHeightDp = it },
+                    onParentHeightChange = { fullscreenOverlayParentHeightDp = it },
                     onPositionChange = ::updateOverlayPosition,
                     onHorizontalPositionChange = ::updateOverlayHorizontalPosition,
                     onPositionChangeFinished = ::commitOverlayPosition,
@@ -752,7 +808,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     }
                 } else if (videoOverlayShown) {
                     overlayContent?.let { content ->
-                        val overlayModifier =
+                        val (overlayModifier, overlayTopPaddingDp) =
                             if (
                                 configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                             ) {
@@ -761,14 +817,14 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                                         position = overlayVerticalPosition,
                                         screenHeightDp = configuration.screenHeightDp,
                                         fontScale = state.fontScale,
+                                        overlayHeightDp = overlayHeightDp,
                                     )
+                                val top =
+                                    (baseTop - controlsLiftForPosition(controlsLiftDp, overlayVerticalPosition))
+                                        .coerceAtLeast(0)
                                 Modifier
                                     .align(Alignment.TopCenter)
-                                    .padding(
-                                        start = 18.dp,
-                                        end = 18.dp,
-                                        top = (baseTop - controlsLiftDp).coerceAtLeast(0).dp,
-                                    )
+                                    .padding(start = 18.dp, end = 18.dp, top = top.dp) to top
                             } else {
                                 val baseTop =
                                     portraitLearningOverlayTopPaddingDp(
@@ -776,14 +832,14 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                                         position = overlayVerticalPosition,
                                         screenHeightDp = configuration.screenHeightDp,
                                         lockToVideo = state.lockOverlayToVideo,
+                                        overlayHeightDp = overlayHeightDp,
                                     )
+                                val top =
+                                    (baseTop - controlsLiftForPosition(controlsLiftDp, overlayVerticalPosition))
+                                        .coerceAtLeast(if (state.lockOverlayToVideo) 72 else 0)
                                 Modifier
                                     .align(Alignment.TopCenter)
-                                    .padding(
-                                        start = 18.dp,
-                                        end = 18.dp,
-                                        top = (baseTop - controlsLiftDp).coerceAtLeast(if (state.lockOverlayToVideo) 72 else 0).dp,
-                                    )
+                                    .padding(start = 18.dp, end = 18.dp, top = top.dp) to top
                             }
                         LearningSubtitleOverlay(
                             content = content,
@@ -805,6 +861,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                             translationPosition = state.translationPosition,
                             onWordClick = viewModel::selectLearningWord,
                             modifier = overlayModifier,
+                            onHeightChange = { overlayHeightDp = it },
                             onPositionChange = ::updateOverlayPosition,
                             onHorizontalPositionChange = ::updateOverlayHorizontalPosition,
                             onPositionChangeFinished = ::commitOverlayPosition,
@@ -856,6 +913,10 @@ internal fun LearningSubtitleOverlay(
     fontScale: Float,
     position: Float = DEFAULT_OVERLAY_VERTICAL_POSITION,
     modifier: Modifier = Modifier,
+    /** The measured box height in dp, so the caller can put position 1 on the bottom edge. */
+    onHeightChange: (Int) -> Unit = {},
+    /** The measured parent height in dp, so fullscreen positions use the window's real height. */
+    onParentHeightChange: (Int) -> Unit = {},
     orientation: Int = Configuration.ORIENTATION_PORTRAIT,
     movableEnabled: Boolean = true,
     horizontalPosition: Float = DEFAULT_OVERLAY_HORIZONTAL_POSITION,
@@ -881,24 +942,43 @@ internal fun LearningSubtitleOverlay(
     onClose: () -> Unit,
 ) {
     if (content.isEmpty() && content.thirdText == null) {
-        Box(modifier) { TextButton(onClick = onSettings) { Text(stringResource(R.string.player_subtitle_settings)) } }
+        val density = LocalDensity.current
+        Box(
+            modifier.onGloballyPositioned { coordinates ->
+                onHeightChange(with(density) { coordinates.size.height.toDp().value.roundToInt() })
+                coordinates.parentLayoutCoordinates?.size?.height?.takeIf { it > 0 }?.let { parentHeight ->
+                    onParentHeightChange(with(density) { parentHeight.toDp().value.roundToInt() })
+                }
+            },
+        ) { TextButton(onClick = onSettings) { Text(stringResource(R.string.player_subtitle_settings)) } }
         return
     }
 
     var overlayActionsVisible by remember { mutableStateOf(false) }
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
+    var selfHeightPx by remember { mutableIntStateOf(0) }
+    var parentHeightPx by remember { mutableIntStateOf(0) }
+    val overlayHeightDp = with(density) { selfHeightPx.toDp().value.roundToInt() }
     val dragTravelPx =
         with(density) {
             if (isFullscreen) {
-                fullscreenOverlayDragTravelDp(configuration.screenHeightDp, fontScale).dp.toPx()
+                // The fullscreen window spans the display, while configuration.screenHeightDp still
+                // takes the (now hidden) system bars off; use the window it really sits in.
+                val measuredParentHeightDp = parentHeightPx.toDp().value.roundToInt()
+                fullscreenOverlayDragTravelDp(
+                    screenHeightDp = measuredParentHeightDp.takeIf { it > 0 } ?: configuration.screenHeightDp,
+                    fontScale = fontScale,
+                    overlayHeightDp = overlayHeightDp,
+                ).dp.toPx()
             } else if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                landscapeOverlayDragTravelDp(configuration.screenHeightDp, fontScale).dp.toPx()
+                landscapeOverlayDragTravelDp(configuration.screenHeightDp, fontScale, overlayHeightDp).dp.toPx()
             } else {
                 portraitOverlayDragTravelDp(
                     screenWidthDp = configuration.screenWidthDp,
                     screenHeightDp = configuration.screenHeightDp,
                     lockToVideo = lockToVideo,
+                    overlayHeightDp = overlayHeightDp,
                 ).dp.toPx()
             }
         }.coerceAtLeast(1f)
@@ -938,6 +1018,17 @@ internal fun LearningSubtitleOverlay(
                 .onGloballyPositioned { coordinates ->
                     selfWidthPx = coordinates.size.width
                     parentWidthPx = (coordinates.parentLayoutCoordinates?.size?.width ?: 0)
+                    val parentHeight = coordinates.parentLayoutCoordinates?.size?.height ?: 0
+                    parentHeightPx = parentHeight
+                    if (isFullscreen && parentHeight > 0) {
+                        onParentHeightChange(with(density) { parentHeight.toDp().value.roundToInt() })
+                    }
+                    // The caller's padding sits outside this node, so its size is already the box.
+                    val contentHeightPx = coordinates.size.height
+                    if (contentHeightPx != selfHeightPx) {
+                        selfHeightPx = contentHeightPx
+                        onHeightChange(with(density) { contentHeightPx.toDp().value.roundToInt() })
+                    }
                 }.absoluteOffset { IntOffset(horizontalShiftPx, 0) }
                 // One gesture moves both ways at once, so the box follows the finger diagonally.
                 .pointerInput(movableEnabled) {

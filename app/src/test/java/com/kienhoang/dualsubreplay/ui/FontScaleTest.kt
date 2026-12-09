@@ -36,9 +36,20 @@ class FontScaleTest {
             fullscreenOverlayTopPaddingDp(1f, screenHeight, fontScale = MAX_FONT_SCALE),
         )
         assertEquals(
-            fullscreenOverlayDragTravelDp(screenHeight, MAX_FONT_SCALE) - PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+            fullscreenOverlayDragTravelDp(screenHeight, MAX_FONT_SCALE),
             fullscreenOverlayTopPaddingDp(
                 position = 1f,
+                screenHeightDp = screenHeight,
+                controlsLiftDp = PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+                fontScale = MAX_FONT_SCALE,
+            ),
+        )
+        // The lift still clears the controls above the bottom tenth of the range.
+        assertEquals(
+            fullscreenOverlayTopPaddingDp(0.9f, screenHeight, fontScale = MAX_FONT_SCALE) -
+                PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+            fullscreenOverlayTopPaddingDp(
+                position = 0.9f,
                 screenHeightDp = screenHeight,
                 controlsLiftDp = PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
                 fontScale = MAX_FONT_SCALE,

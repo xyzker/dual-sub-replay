@@ -181,7 +181,7 @@ internal class TranscriptPicks(
 )
 
 /** How long the list must rest before the rows on screen are translated, so a fast scroll asks nothing. */
-private const val TRANSLATE_AFTER_SCROLL_MS = 600L
+internal const val TRANSLATE_AFTER_SCROLL_MS = 600L
 
 /** How long typing must pause before the transcript is searched. */
 private const val SEARCH_AFTER_TYPING_MS = 300L
