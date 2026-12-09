@@ -117,6 +117,60 @@ class SubtitleMergerTest {
         assertEquals(2_000L, merged.words.last().endMs)
     }
 
+    @Test fun overlappingDisplayTailDoesNotLeaveARepeatedWordAlone() {
+        // YouTube keeps a cue on screen after the next one starts. That display tail must not
+        // count as a 6-second row: the next cue continues the speech, so "on" joins it.
+        val merged =
+            SubtitleMerger.merge(
+                listOf(
+                    RawCaptionCue(0, 10_000, "My girlfriend got some from the supermarket on."),
+                    RawCaptionCue(3_000, 12_000, "on"),
+                    RawCaptionCue(3_500, 12_500, "special because Easter's over now,"),
+                ),
+            )
+
+        assertEquals(
+            listOf("My girlfriend got some from the supermarket on.", "on special because Easter's over now,"),
+            merged.map { it.originalText },
+        )
+    }
+
+    @Test fun shortPhraseRowsKeepTheLastWordWithItsPhrase() {
+        val text = "so they're slashing the price of all the Easter eggs."
+        val rows = SubtitleMerger.splitLongSegments(listOf(SubtitleSegment(0, 0, 6_000, text)))
+
+        assertEquals(listOf(text), rows.map { it.originalText })
+    }
+
+    @Test fun aClauseBreakIsPreferredWhenThePrefixCanStandAlone() {
+        val text = "the quick brown fox jumps over the lazy dog, and then it keeps running"
+        val rows = SubtitleMerger.splitSentenceChunks(text, SPLIT_SENTENCE_MAX_CHARACTERS)
+
+        assertEquals(listOf("the quick brown fox jumps over the lazy dog,", "and then it keeps running"), rows)
+    }
+
+    @Test fun aNarrowRowMovesWordsBackInsteadOfLeavingOneWord() {
+        val text = "so they're slashing the price of all the Easter eggs."
+        val rows = SubtitleMerger.splitSentenceChunks(text, 48)
+
+        assertEquals(listOf("so they're slashing the price of all", "the Easter eggs."), rows)
+        assertEquals(text, rows.joinToString(" "))
+    }
+
+    @Test fun shortPhraseRowsNeverLeaveAOneWordLine() {
+        val text =
+            "But, I think Cadbury's aren't selling as well as they used to over here because " +
+                "they sold it to the Americans."
+        val rows = SubtitleMerger.splitLongSegments(listOf(SubtitleSegment(0, 0, 12_000, text)))
+        val texts = rows.map { it.originalText }
+
+        assertTrue(texts.size >= 2)
+        assertTrue(texts.none { it == "But," || it == "eggs." })
+        assertTrue(rows.all { it.originalText.split(" ").size >= 2 })
+        assertTrue(rows.all { it.originalText.length <= SPLIT_SENTENCE_MAX_CHARACTERS })
+        assertEquals(text, texts.joinToString(" "))
+    }
+
     @Test fun splitsLongSegmentsIntoShorterChunksAtSentenceBoundaries() {
         val long = "The quick brown fox jumps over the lazy dog. Then it rests under a tree."
         val segments = listOf(SubtitleSegment(1, 0, 4_000, long))
@@ -279,6 +333,7 @@ class SubtitleMergerTest {
         val text = "でも、やっぱり、日本語を話しているときに、すごい間違えたりとかしますよね。"
         val split = SubtitleMerger.splitSentenceChunks(text, SPLIT_SENTENCE_MAX_CHARACTERS)
         assertEquals(listOf("でも、やっぱり、", "日本語を話しているときに、", "すごい間違えたりとかしますよね。"), split)
+        assertTrue(split.all { it.length <= cjkMaxCharacters(SPLIT_SENTENCE_MAX_CHARACTERS) })
         assertEquals(text, split.joinToString(""))
     }
 
@@ -362,7 +417,9 @@ class SubtitleMergerTest {
                 RawCaptionCue(12_000, 15_500, "enough scenario so it doesn't"),
                 RawCaptionCue(14_000, 17_000, "think it's being tested?"),
             )
-        val rows = SubtitleMerger.splitLongSegments(SubtitleMerger.merge(cues))
+        // The default row is wider now; keep this fixture at the old width so it still splits
+        // inside the second cue and checks that row's start time.
+        val rows = SubtitleMerger.splitLongSegments(SubtitleMerger.merge(cues), maxCharacters = 48)
         val second = rows.first { it.originalText.startsWith("it doesn't") }
 
         // "it" is spoken inside the second cue (12–14 s); the display-time estimate put it after 14 s.

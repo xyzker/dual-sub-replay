@@ -63,12 +63,15 @@ object SubtitleMerger {
         ordered.forEachIndexed { index, cue ->
             if (index == 0) return@forEachIndexed
             val nextText = clean(cue.text)
-            val gap = cue.startMs - end
+            // Auto-caption display ends overlap the next cue. Only the speech end can tell a real
+            // pause or a line that has lasted too long; a display tail would isolate a short cue
+            // such as a repeated "on" as its own row even while the speech continues.
+            val gap = cue.startMs - speechEnd
             val startsWithConjunction = clauseConjunctions.containsMatchIn(nextText)
-            val isPhraseBreak = startsWithConjunction && (gap >= 350L || end - start >= 3_000L) && text.length >= 32
+            val isPhraseBreak = startsWithConjunction && (gap >= 350L || speechEnd - start >= 3_000L) && text.length >= 32
             val shouldStartNew =
                 gap > MAX_GAP_MS ||
-                    end - start >= MAX_DURATION_MS ||
+                    speechEnd - start >= MAX_DURATION_MS ||
                     text.length >= MAX_CHARACTERS ||
                     sentenceEnding.containsMatchIn(text) ||
                     (enhancedNaturalFlow && isPhraseBreak)
@@ -292,15 +295,7 @@ object SubtitleMerger {
         text.split(sentenceBreak).forEach { sentence ->
             val trimmed = sentence.trim()
             if (trimmed.isEmpty()) return@forEach
-            if (trimmed.length <= safeMax) {
-                pieces += trimmed
-                return@forEach
-            }
-            trimmed.split(clauseBreak).forEach { clause ->
-                val cleanClause = clause.trim()
-                if (cleanClause.isEmpty()) return@forEach
-                pieces += wrapAtWordEdges(cleanClause, safeMax)
-            }
+            pieces += wrapAtWordEdges(trimmed, safeMax)
         }
         return mergeTinyTrailingChunk(pieces, safeMax)
     }
@@ -411,19 +406,55 @@ object SubtitleMerger {
         }
         val words = text.split(Regex("\\s+"))
         val wrapped = mutableListOf<String>()
-        var current = StringBuilder()
-        words.forEach { word ->
-            val candidate = if (current.isEmpty()) word else "$current $word"
-            when {
-                current.isNotEmpty() && candidate.length > safeMax -> {
-                    wrapped += current.toString()
-                    current = StringBuilder(word)
-                }
-                else -> current = StringBuilder(candidate)
+        var start = 0
+        while (start < words.size) {
+            var end = start
+            var length = 0
+            while (end < words.size) {
+                val addition = words[end].length + if (end == start) 0 else 1
+                if (end > start && length + addition > safeMax) break
+                length += addition
+                end++
             }
+            // A comma is a better place to read a break than the last word that fits, but only
+            // when the piece before it can stand on its own; "But," keeps its clause.
+            if (end < words.size && end > start + 1) {
+                var prefixLength = length
+                for (cut in end downTo start + 1) {
+                    if (words[cut - 1].lastOrNull()?.let { it in CLAUSE_MARKS } == true && prefixLength >= safeMax / 3) {
+                        end = cut
+                        break
+                    }
+                    if (cut > start + 1) prefixLength -= words[cut - 1].length + 1
+                }
+            }
+            wrapped += words.subList(start, end).joinToString(" ")
+            start = end
         }
-        if (current.isNotEmpty()) wrapped += current.toString()
-        return wrapped
+        return balanceTrailingChunk(wrapped, safeMax)
+    }
+
+    /**
+     * A greedy wrap can leave one word ("eggs.") on the last row. Move words back from the row
+     * before until both read as phrases; rows are exact slices, so moves stay at word edges.
+     */
+    private fun balanceTrailingChunk(
+        rows: MutableList<String>,
+        safeMax: Int,
+    ): List<String> {
+        if (rows.size < 2) return rows
+        val minChunk = safeMax / 3
+        if (rows.last().length >= minChunk) return rows
+        val previous = rows[rows.size - 2].split(Regex("\\s+")).toMutableList()
+        val trailing = rows.last().split(Regex("\\s+")).toMutableList()
+        while (trailing.joinToString(" ").length < minChunk && previous.size > 1) {
+            if (previous.dropLast(1).joinToString(" ").length < minChunk) break
+            trailing.add(0, previous.removeAt(previous.lastIndex))
+        }
+        if (previous.isEmpty() || trailing.isEmpty()) return rows
+        rows[rows.size - 2] = previous.joinToString(" ")
+        rows[rows.lastIndex] = trailing.joinToString(" ")
+        return rows
     }
 
     /** Split on text identity so uneven speech retains its source timestamps. */
@@ -522,13 +553,19 @@ object SubtitleMerger {
     }
 }
 
-internal const val SPLIT_SENTENCE_MAX_CHARACTERS = 48
+internal const val SPLIT_SENTENCE_MAX_CHARACTERS = 64
 
 /** Matches `MAX_SENTENCE_TAIL_CHARACTERS` in the translation units: the longest sentence end that joins the sentence before it. */
 private const val SENTENCE_TAIL_MAX_CHARACTERS = 32
 
-/** Japanese and Chinese rows hold half as many characters as [SPLIT_SENTENCE_MAX_CHARACTERS], never fewer than 12. */
-internal fun cjkMaxCharacters(maxCharacters: Int): Int = (maxCharacters / 2).coerceAtLeast(12)
+/**
+ * Japanese and Chinese keep their own 24-character limit (owner request 2026-10-06) so a wider
+ * Latin row never makes CJK rows wider; never fewer than 12.
+ */
+internal fun cjkMaxCharacters(maxCharacters: Int): Int =
+    minOf(maxCharacters / 2, CJK_ROW_MAX_CHARACTERS).coerceAtLeast(12)
+
+private const val CJK_ROW_MAX_CHARACTERS = 24
 
 private const val CJK_SENTENCE_ENDS = "。！？!?"
 
@@ -546,4 +583,6 @@ private val sentenceBreak =
     Regex(
         "(?<=[.!?。！？…])\\s+|(?<=[.!?。！？…][\\\"'’”)])\\s+|(?<=[。！？])(?=[^\\s」』）)\\\"'’”。！？…])",
     )
-private val clauseBreak = Regex("(?<=[,;:])\\s+")
+
+/** Latin clause marks followed by a space are preferred row boundaries in [wrapAtWordEdges]. */
+private const val CLAUSE_MARKS = ",;:"

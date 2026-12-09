@@ -55,9 +55,10 @@ class TranslationSlicingTest {
     }
 
     @Test fun oneTranslationFillsEveryRowOfItsSentence() {
+        val sentence = "The French Revolution temporarily stalled relocation efforts for ordinary families."
         val display =
             captionDisplaySegments(
-                listOf(SubtitleSegment(0, 0, 6000, source)),
+                listOf(SubtitleSegment(0, 0, 6000, sentence)),
                 CaptionFormat.SHORT_PHRASES,
                 natural = true,
             )

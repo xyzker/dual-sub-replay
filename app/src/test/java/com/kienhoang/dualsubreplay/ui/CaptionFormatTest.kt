@@ -1,6 +1,7 @@
 package com.kienhoang.dualsubreplay.ui
 
 import com.kienhoang.dualsubreplay.data.RawCaptionCue
+import com.kienhoang.dualsubreplay.data.SPLIT_SENTENCE_MAX_CHARACTERS
 import com.kienhoang.dualsubreplay.data.SubtitleMerger
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.SubtitleStore
@@ -125,5 +126,31 @@ class CaptionFormatTest {
         )
         val next = rows.first { it.originalText.startsWith("The reality") }
         assertEquals("The reality is that two different things are happening at once right now.", next.sentence?.text ?: next.originalText)
+    }
+
+    /** The owner's 2026-12-09 screenshot: YouTube's auto-caption events around 09:03 of a podcast. */
+    @Test fun screenshotAutoCaptionsKeepPhrasesTogether() {
+        val cues =
+            listOf(
+                RawCaptionCue(543_000, 547_000, "which is it's meant to replicate an egg"),
+                RawCaptionCue(545_000, 549_000, "white and yolk."),
+                RawCaptionCue(549_000, 553_000, "It's really quite disgusting for a"),
+                RawCaptionCue(551_000, 555_000, "number of reasons. But, my girlfriend"),
+                RawCaptionCue(553_000, 557_000, "got some from the supermarket on on"),
+                RawCaptionCue(555_000, 559_000, "special because Easter's over now, so"),
+                RawCaptionCue(557_000, 561_000, "they're slashing the price of all the"),
+                RawCaptionCue(559_000, 563_000, "Easter eggs."),
+                RawCaptionCue(561_000, 565_000, "But, I think Cadbury's aren't selling as"),
+                RawCaptionCue(563_000, 567_000, "well as they used to over here because"),
+                RawCaptionCue(564_000, 568_000, "they sold it to the Americans."),
+            )
+        val merged = SubtitleMerger.merge(cues, enhancedNaturalFlow = true)
+        val rows = captionDisplaySegments(merged, CaptionFormat.SHORT_PHRASES, true)
+        val texts = rows.map { it.originalText }
+
+        assertTrue("one-word rows: $texts", texts.none { it == "on" || it == "eggs." || it == "But," })
+        assertTrue("single-word rows: $texts", texts.all { it.split(" ").size >= 2 })
+        assertTrue("too wide: $texts", rows.all { it.originalText.length <= SPLIT_SENTENCE_MAX_CHARACTERS })
+        assertEquals(merged.joinToString(" ") { it.originalText }, texts.joinToString(" "))
     }
 }

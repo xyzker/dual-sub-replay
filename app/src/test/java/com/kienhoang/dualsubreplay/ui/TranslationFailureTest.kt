@@ -129,7 +129,7 @@ class TranslationFailureTest {
     @Test
     fun failedSentencePrefixStillSplitsTheWholeSentenceTranslation() =
         runBlocking {
-            val sentence = "The French Revolution temporarily stalled relocation efforts."
+            val sentence = "The French Revolution temporarily stalled relocation efforts for ordinary families."
             val display = captionDisplaySegments(listOf(SubtitleSegment(0, 0, 4000, sentence)), CaptionFormat.SHORT_PHRASES, natural = true)
             check(display.size == 2)
             val translation = "Cuộc Cách mạng Pháp tạm thời làm đình trệ các nỗ lực di dời."
