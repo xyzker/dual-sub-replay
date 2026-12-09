@@ -18,9 +18,9 @@
     <string name="study_listen_pause_after_title">Son oxunuşdan sonra dayandır</string>
     <string name="study_listen_pause_after_description">Siz oynat düyməsinə basana qədər sətirdə dayanır.</string>
     <string name="study_overlay_line_buttons_title">Ekranın kənarlarında Əvvəlki və Növbəti düymələri</string>
-    <string name="study_overlay_line_buttons_description">Sol kənardakı ⏮ əvvəlki sətri, sağ kənardakı ⏭ növbəti sətri oxudur. Video idarəetmələri görünəndə göstərilir.</string>
-    <string name="study_overlay_previous_line">Əvvəlki sətri oxut</string>
-    <string name="study_overlay_next_line">Növbəti sətri oxut</string>
+    <string name="study_overlay_line_buttons_description">Sol kənardakı ⏮ əvvəlki sətrə, sağ kənardakı ⏭ növbəti sətrə keçir. Video dayandırılıbsa, yalnız keçir, oxutmur. Video idarəetmələri görünəndə göstərilir.</string>
+    <string name="study_overlay_previous_line">Əvvəlki sətir</string>
+    <string name="study_overlay_next_line">Növbəti sətir</string>
     <string name="study_play_mode_dictation">Diktə</string>
     <string name="study_play_mode_dictation_description">Eşitdiyinizi yazana qədər hər sətri gizlədir. Hər sətirdən sonra video dayanır; nəyi qaçırdığınızı görmək üçün Yoxla düyməsinə toxunun. İnsanların hazırladığı altyazılarla daha yaxşı işləyir: avtomatik altyazılarda səhvlər ola bilər.</string>
     <string name="study_play_mode_repeat">Hər sətri təkrarla</string>

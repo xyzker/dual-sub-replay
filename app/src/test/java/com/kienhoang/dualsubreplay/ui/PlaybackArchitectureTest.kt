@@ -318,6 +318,29 @@ class PlaybackArchitectureTest {
     }
 
     @Test
+    fun replayFromWithoutPlayMovesTheLineAndKeepsThePagePaused() {
+        val controller = YouTubeWebController()
+        val scripts = mutableListOf<String>()
+        val seeks = mutableListOf<Float>()
+        val plays = mutableListOf<Float>()
+        controller.bindScripts(scripts::add)
+        controller.learnerSeekListener = seeks::add
+        controller.bind(plays::add)
+
+        controller.replayFrom(12.5f, play = false)
+
+        assertEquals(listOf(12.5f), seeks)
+        assertTrue("A paused line move must not start the video", plays.isEmpty())
+        assertEquals(webSeekPausedScript(12.5f), scripts.last())
+        assertTrue(scripts.none { it == webReplayScript(12.5f) })
+
+        // Playing still replays the line from its start.
+        controller.replayFrom(20f)
+        assertEquals(listOf(20f), plays)
+        assertEquals(2, seeks.size)
+    }
+
+    @Test
     fun activeSubtitleUsesStartInclusiveEndExclusiveBoundariesAndGaps() {
         val segments = listOf(
             SubtitleSegment(1, 1_000, 2_000, "First", null),

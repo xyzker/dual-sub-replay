@@ -19,9 +19,9 @@
     <string name="study_listen_pause_after_title">마지막 재생 후 일시정지</string>
     <string name="study_listen_pause_after_description">재생을 누를 때까지 그 줄에서 멈춥니다.</string>
     <string name="study_overlay_line_buttons_title">화면 양쪽의 이전·다음 버튼</string>
-    <string name="study_overlay_line_buttons_description">왼쪽 가장자리의 ⏮는 이전 줄을, 오른쪽 가장자리의 ⏭는 다음 줄을 재생합니다. 동영상 컨트롤이 보일 때만 나타납니다.</string>
-    <string name="study_overlay_previous_line">이전 줄 재생</string>
-    <string name="study_overlay_next_line">다음 줄 재생</string>
+    <string name="study_overlay_line_buttons_description">왼쪽 가장자리의 ⏮는 이전 줄로, 오른쪽 가장자리의 ⏭는 다음 줄로 이동합니다. 일시정지 중에는 재생하지 않고 이동만 합니다. 동영상 컨트롤이 보일 때만 나타납니다.</string>
+    <string name="study_overlay_previous_line">이전 줄</string>
+    <string name="study_overlay_next_line">다음 줄</string>
     <string name="study_play_mode_dictation">받아쓰기</string>
     <string name="study_play_mode_dictation_description">들은 내용을 입력할 때까지 각 줄을 숨깁니다. 각 줄 뒤에 동영상이 일시정지되고, 확인을 누르면 놓친 부분을 볼 수 있습니다. 사람이 만든 자막에서 가장 잘 작동합니다. 자동 자막에는 오류가 있을 수 있습니다.</string>
     <string name="study_play_mode_repeat">각 줄 반복</string>

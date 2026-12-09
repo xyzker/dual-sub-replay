@@ -19,9 +19,9 @@
     <string name="study_listen_pause_after_title">Pausar depois da última vez</string>
     <string name="study_listen_pause_after_description">Fica na linha até você tocar em reproduzir.</string>
     <string name="study_overlay_line_buttons_title">Botões Anterior e Próxima nas bordas da tela</string>
-    <string name="study_overlay_line_buttons_description">⏮ na borda esquerda toca a linha anterior; ⏭ na borda direita toca a próxima. Eles aparecem quando os controles do vídeo estão visíveis.</string>
-    <string name="study_overlay_previous_line">Tocar a linha anterior</string>
-    <string name="study_overlay_next_line">Tocar a próxima linha</string>
+    <string name="study_overlay_line_buttons_description">⏮ na borda esquerda vai para a linha anterior; ⏭ na borda direita vai para a próxima. Com o vídeo pausado, apenas se movem, sem reproduzir. Eles aparecem quando os controles do vídeo estão visíveis.</string>
+    <string name="study_overlay_previous_line">Linha anterior</string>
+    <string name="study_overlay_next_line">Próxima linha</string>
     <string name="study_play_mode_dictation">Ditado</string>
     <string name="study_play_mode_dictation_description">Esconde cada linha até você digitar o que ouviu. O vídeo pausa após cada linha; toque em Verificar para ver o que você perdeu. Funciona melhor com legendas feitas por pessoas: as automáticas podem ter erros.</string>
     <string name="study_play_mode_repeat">Repetir cada linha</string>

@@ -19,9 +19,9 @@
     <string name="study_listen_pause_after_title">Pause after the last play</string>
     <string name="study_listen_pause_after_description">Waits on the line until you press play.</string>
     <string name="study_overlay_line_buttons_title">Previous and Next buttons on the screen edges</string>
-    <string name="study_overlay_line_buttons_description">⏮ at the left edge plays the previous line; ⏭ at the right edge plays the next. They show while the video\'s controls are visible.</string>
-    <string name="study_overlay_previous_line">Play the previous line</string>
-    <string name="study_overlay_next_line">Play the next line</string>
+    <string name="study_overlay_line_buttons_description">⏮ at the left edge goes to the previous line; ⏭ at the right edge goes to the next. While paused they move without playing. They show while the video\'s controls are visible.</string>
+    <string name="study_overlay_previous_line">Previous line</string>
+    <string name="study_overlay_next_line">Next line</string>
     <string name="study_play_mode_dictation">Dictation</string>
     <string name="study_play_mode_dictation_description">Hides each line until you type what you heard. The video pauses after each line; tap Check to see what you missed. Works best with subtitles made by people: automatic ones can contain mistakes.</string>
     <string name="study_play_mode_repeat">Repeat each line</string>

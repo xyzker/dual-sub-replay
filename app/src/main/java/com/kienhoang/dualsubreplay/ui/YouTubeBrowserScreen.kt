@@ -368,14 +368,19 @@ internal class YouTubeWebController {
         playingClipVideo = null
     }
 
+    /**
+     * Goes to [second], then plays from it unless [play] is false (the learner moved the line while
+     * paused). The page keeps its paused state when it does not play.
+     */
     fun replayFrom(
         second: Float,
         byPlayMode: Boolean = false,
+        play: Boolean = true,
     ) {
         pause()
         val target = second.takeIf { it.isFinite() }?.coerceAtLeast(0f) ?: 0f
         if (!byPlayMode) learnerSeekListener?.invoke(target)
-        replayAction?.invoke(target)
+        if (play) replayAction?.invoke(target) else scriptAction?.invoke(webSeekPausedScript(target))
     }
 
     fun setPlaybackSpeed(rate: Float) {

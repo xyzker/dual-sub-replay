@@ -19,9 +19,9 @@
     <string name="study_listen_pause_after_title">最後の再生のあとで一時停止</string>
     <string name="study_listen_pause_after_description">再生を押すまでその行で止まります。</string>
     <string name="study_overlay_line_buttons_title">画面の左右にある前へ・次へボタン</string>
-    <string name="study_overlay_line_buttons_description">左端の ⏮ で前の行、右端の ⏭ で次の行を再生します。動画のコントロールが表示されているときだけ出ます。</string>
-    <string name="study_overlay_previous_line">前の行を再生</string>
-    <string name="study_overlay_next_line">次の行を再生</string>
+    <string name="study_overlay_line_buttons_description">左端の ⏮ で前の行、右端の ⏭ で次の行に移動します。一時停止中は再生せずに移動だけします。動画のコントロールが表示されているときだけ出ます。</string>
+    <string name="study_overlay_previous_line">前の行</string>
+    <string name="study_overlay_next_line">次の行</string>
     <string name="study_play_mode_dictation">ディクテーション</string>
     <string name="study_play_mode_dictation_description">聞き取った内容を入力するまで各行を隠します。各行の後で動画が一時停止し、「確認」をタップすると聞き逃した部分がわかります。人が作った字幕がおすすめです（自動字幕には誤りがあることがあります）。</string>
     <string name="study_play_mode_repeat">各行を繰り返す</string>

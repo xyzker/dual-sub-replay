@@ -19,9 +19,9 @@
     <string name="study_listen_pause_after_title">Tạm dừng sau lần phát cuối</string>
     <string name="study_listen_pause_after_description">Dừng ở câu đó cho đến khi bạn bấm phát.</string>
     <string name="study_overlay_line_buttons_title">Nút Câu trước và Câu tiếp theo ở hai bên màn hình</string>
-    <string name="study_overlay_line_buttons_description">⏮ ở mép trái phát câu trước; ⏭ ở mép phải phát câu tiếp theo. Chúng hiện khi thanh điều khiển video hiện.</string>
-    <string name="study_overlay_previous_line">Phát câu trước</string>
-    <string name="study_overlay_next_line">Phát câu tiếp theo</string>
+    <string name="study_overlay_line_buttons_description">⏮ ở mép trái chuyển đến câu trước; ⏭ ở mép phải chuyển đến câu tiếp theo. Khi video đang tạm dừng, chúng chỉ chuyển câu mà không phát. Chúng hiện khi thanh điều khiển video hiện.</string>
+    <string name="study_overlay_previous_line">Câu trước</string>
+    <string name="study_overlay_next_line">Câu tiếp theo</string>
     <string name="study_play_mode_dictation">Nghe chép</string>
     <string name="study_play_mode_dictation_description">Ẩn từng dòng cho đến khi bạn gõ lại những gì nghe được. Video dừng sau mỗi dòng; nhấn Kiểm tra để xem chỗ bạn nghe sót. Phụ đề do người làm cho kết quả tốt nhất: phụ đề tự động có thể có lỗi.</string>
     <string name="study_play_mode_repeat">Lặp lại mỗi dòng</string>

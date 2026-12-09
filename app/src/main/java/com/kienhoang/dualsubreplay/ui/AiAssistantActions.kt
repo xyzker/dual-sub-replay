@@ -71,8 +71,11 @@ internal class AiPlayerControls {
         web?.pause()
     }
 
-    fun replayFrom(second: Float) {
-        web?.replayFrom(second)
+    fun replayFrom(
+        second: Float,
+        play: Boolean = true,
+    ) {
+        web?.replayFrom(second, play = play)
     }
 
     /**

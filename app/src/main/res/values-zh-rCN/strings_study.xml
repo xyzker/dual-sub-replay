@@ -19,9 +19,9 @@
     <string name="study_listen_pause_after_title">最后一遍后暂停</string>
     <string name="study_listen_pause_after_description">停在这一句，直到你按播放。</string>
     <string name="study_overlay_line_buttons_title">屏幕两侧的上一句和下一句按钮</string>
-    <string name="study_overlay_line_buttons_description">左侧的 ⏮ 播放上一句；右侧的 ⏭ 播放下一句。视频控制栏显示时它们才出现。</string>
-    <string name="study_overlay_previous_line">播放上一句</string>
-    <string name="study_overlay_next_line">播放下一句</string>
+    <string name="study_overlay_line_buttons_description">左侧的 ⏮ 跳到上一句；右侧的 ⏭ 跳到下一句。暂停时只移动，不播放。视频控制栏显示时它们才出现。</string>
+    <string name="study_overlay_previous_line">上一句</string>
+    <string name="study_overlay_next_line">下一句</string>
     <string name="study_play_mode_dictation">听写</string>
     <string name="study_play_mode_dictation_description">在你输入听到的内容之前隐藏每一行。每行之后视频会暂停，点“检查”查看漏听的部分。人工制作的字幕效果最好，自动字幕可能有错误。</string>
     <string name="study_play_mode_repeat">每行重复</string>

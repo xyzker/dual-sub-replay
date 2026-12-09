@@ -351,3 +351,63 @@ add/remove Practice icon there too. Implemented as described above:
   data.
 - The Compose tests were not run locally (the API 36 managed-device image is not
   installed); PR CI runs them. No physical-phone or live-YouTube check was made here.
+
+## Follow-up: saved words match their dictionary form, paused buttons (2026-12-09)
+
+The owner tested the branch on the connected phone (adb, 2026-12-09). The preference dump had
+`mark_learning_words=true` and `known_words_mode=off`, and the transcript showed a saved
+`inflate` card underlining `inflates`; the saved cards were `bursts`, `bursting`, `hoop`,
+`soapy`, `inflate`, `rubber` and `Metaphorical`. The warm underline worked, but saved surface
+forms that inflect differently in the line (`bursts` / `bursting`) never matched: the cards
+were keyed by their surface text while subtitle tokens use the analyzer's dictionary form
+(`burst`). The same session showed ⏮ / ⏭ resume the video while it is paused.
+
+Fixed:
+
+- `data/KnownWords.kt`: `savedWordKeys` tokenizes a saved word or phrase with its own language
+  and keeps each word's `knownWordKey` (dictionary form), falling back to the whole text's key
+  when no word comes out; `learningWordKeys` applies it to the Practice cards of the video's
+  language.
+- `ui/StudyTools.kt`: `learning` now comes from `learningWordKeys` on `Dispatchers.Default`,
+  keyed by the saved cards, the language and `tokenizerRevision()`, so an analyzer that
+  finishes loading later still produces the same keys; the previous set stays until the new
+  one is ready instead of blinking off.
+- `ui/YouTubeBrowserScreen.kt` + `ui/AiAssistantActions.kt`: `replayFrom(..., play = false)`
+  sends `webSeekPausedScript` instead of the replay script, so a paused video stays paused;
+  `ui/LearningPlayerRoot.kt` passes `play = !state.playbackPaused` from both edge buttons.
+- `res/values*/strings_study.xml` (all nine): the edge buttons are "Previous line" / "Next
+  line", and their description says pausing moves without playing.
+
+Accepted trade-off (owner pick in the same conversation): a saved phrase marks each of its
+words wherever they appear, not only the exact phrase.
+
+### Follow-up acceptance criteria
+
+- [x] Unit: a saved `bursts` card produces the key `burst`, and both `bursts` and `bursting`
+      in a line match it; a saved phrase produces one key per word; cards of another language
+      are ignored.
+- [x] Unit: `replayFrom(12.5f, play = false)` reports the learner seek, sends
+      `webSeekPausedScript(12.5f)` and never the replay script; `play = true` still replays.
+- [x] Strings updated in all nine interface languages.
+- [x] `formatCheck complexityCheck lintDebug assembleDebug assembleDebugAndroidTest` pass; the
+      unit suite has the three known German held-out hash failures described below.
+- [x] On the phone: with the video paused, ⏮ / ⏭ move to the previous/next line and the video
+      stays paused; while playing they still replay from the line's start.
+
+### Follow-up validation (2026-12-09)
+
+- `formatCheck`, `complexityCheck` (0 code smells), `lintDebug`, `assembleDebug` and
+  `assembleDebugAndroidTest` passed locally (Linux, JDK 21, SDK 37.2).
+- `testDebugUnitTest`: 1774 of 1777 passed. `SavedWordKeysTest` (4) and
+  `PlaybackArchitectureTest` (26, including
+  `replayFromWithoutPlayMovesTheLineAndKeepsThePagePaused`) passed. The three failures are the
+  known `GermanGrammarEvalTest` held-out TSV hash checks, which expect the committed LF bytes
+  while this checkout has them with CRLF; this change does not touch them or the grammar data
+  (the same note is in the earlier validation above).
+- Installed `app/build/outputs/apk/debug/app-debug.apk` over the phone's debug build with
+  `adb install -r` (same debug certificate, app data kept) and set the video's saved position
+  to the saved word's line for inspection.
+- Owner check on the phone (real YouTube video, 2026-12-09): saved `bursting` now gets the warm
+  underline in its line, and ⏮ / ⏭ while paused move the line without resuming playback. The
+  managed-device Compose tests were not run locally (the API 36 image is not installed); PR CI
+  compiles and runs them.

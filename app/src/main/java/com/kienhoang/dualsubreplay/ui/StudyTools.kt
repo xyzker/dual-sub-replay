@@ -58,6 +58,7 @@ import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.VideoComprehension
 import com.kienhoang.dualsubreplay.data.knownWordKey
 import com.kienhoang.dualsubreplay.data.knownWordLanguage
+import com.kienhoang.dualsubreplay.data.learningWordKeys
 import com.kienhoang.dualsubreplay.data.lineWordKeys
 import com.kienhoang.dualsubreplay.data.videoComprehension
 import kotlinx.coroutines.CoroutineScope
@@ -217,15 +218,14 @@ internal fun rememberStudyTools(
     val known by remember(wordsLanguage) { wordsLanguage?.let(tools.repository::words) ?: NO_WORDS }.collectAsState()
     val ignored by remember(wordsLanguage) { wordsLanguage?.let(tools.repository::ignored) ?: NO_WORDS }.collectAsState()
     val seen by remember(language) { language?.let(tools.repository::seen) ?: NO_COUNTS }.collectAsState()
-    val learning =
-        remember(savedWords, wordsLanguage) {
-            savedWords
-                .filter { wordsLanguage != null && knownWordLanguage(it.wordLanguage) == wordsLanguage }
-                .mapNotNull { knownWordKey(it.word) }
-                .toSet()
-        }
     val lines = remember(state.segments) { state.segments.map { it.originalText } }
     val revision = tokenizerRevision()
+    // Saved words become the same dictionary-form keys their tokens get ("bursting" → "burst"),
+    // worked out off the main thread. The old marks stay until the new set is ready.
+    var learning by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(savedWords, wordsLanguage, revision) {
+        learning = withContext(Dispatchers.Default) { learningWordKeys(savedWords, wordsLanguage) }
+    }
     val videoId = state.activeVideoId
     // The last result stays while a new one is worked out, so the score does not blink when lines change.
     val counted by produceState<Pair<String?, List<List<String>>>?>(null, lines, sourceCode, revision, language, state.liveFallback) {

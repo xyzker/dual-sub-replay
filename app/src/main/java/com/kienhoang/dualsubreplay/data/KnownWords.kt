@@ -40,6 +40,33 @@ internal fun knownWordKey(word: String): String? =
         .lowercase(Locale.ROOT)
         .takeIf { it.isNotEmpty() && it.length <= MAX_KNOWN_WORD_LENGTH && it.any(Char::isLetter) && '\n' !in it }
 
+/**
+ * The subtitle keys a saved (Practice) word or phrase is marked by: each of its words by the
+ * dictionary form [knownWordKey] gives the line's tokens, so a saved "bursting" marks "bursts".
+ * The whole text's key is the fallback when no word comes out (owner report 2026-12-09).
+ */
+internal fun savedWordKeys(
+    word: String,
+    languageCode: String?,
+): List<String> {
+    val keys = LanguageAwareTokenizer.tokenize(word.trim(), languageCode).mapNotNull(::knownWordKey)
+    return keys.ifEmpty { listOfNotNull(knownWordKey(word)) }
+}
+
+/** [savedWordKeys] of the Practice cards in [language], for matching the video's subtitle tokens. */
+internal fun learningWordKeys(
+    savedWords: List<SavedWord>,
+    language: String?,
+): Set<String> =
+    if (language == null) {
+        emptySet()
+    } else {
+        savedWords
+            .filter { knownWordLanguage(it.wordLanguage) == language }
+            .flatMap { savedWordKeys(it.word, it.wordLanguage) }
+            .toSet()
+    }
+
 /** The language a known-word list belongs to: the base code ("en" for "en-US", "zh" for "zh-Hans"). */
 internal fun knownWordLanguage(code: String?): String? =
     code

@@ -610,7 +610,8 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                         } else {
                             lineBeforeTime(state.segments, viewModel.playbackTimeMs())
                         }
-                    target?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f) }
+                    // Paused stays paused: the button moves the line without starting the video.
+                    target?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f, play = !state.playbackPaused) }
                 },
                 onNext = {
                     val line = overlayContent?.segment
@@ -620,7 +621,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                         } else {
                             lineAfterTime(state.segments, viewModel.playbackTimeMs())
                         }
-                    target?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f) }
+                    target?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f, play = !state.playbackPaused) }
                 },
             )
         } else {
