@@ -34,14 +34,7 @@ internal data class VideoKeyWord(
     val sampleToken: AnalyzedToken,
 )
 
-private val EXCLUDED_POS =
-    setOf(
-        PartOfSpeech.PARTICLE,
-        PartOfSpeech.PREPOSITION,
-        PartOfSpeech.CONJUNCTION,
-        PartOfSpeech.PRONOUN,
-        PartOfSpeech.UNALIGNED,
-    )
+private val EXCLUDED_POS = FUNCTION_WORD_PARTS + PartOfSpeech.UNALIGNED
 
 /** High-frequency function/auxiliary/filler words excluded from key-word previews. */
 private val STOP_WORDS: Set<String> =

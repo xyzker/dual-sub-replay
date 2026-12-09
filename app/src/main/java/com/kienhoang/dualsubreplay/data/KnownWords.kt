@@ -41,9 +41,10 @@ internal fun knownWordKey(word: String): String? =
         .takeIf { it.isNotEmpty() && it.length <= MAX_KNOWN_WORD_LENGTH && it.any(Char::isLetter) && '\n' !in it }
 
 /**
- * The subtitle keys a saved (Practice) word or phrase is marked by: each of its words by the
- * dictionary form [knownWordKey] gives the line's tokens, so a saved "bursting" marks "bursts".
- * The whole text's key is the fallback when no word comes out (owner report 2026-12-09).
+ * The subtitle keys a saved (Practice) word or phrase is marked by, in word order: each word by the
+ * dictionary form [knownWordKey] gives the line's tokens, so a saved "bursting" marks "bursts" and a
+ * phrase keeps its words together. The whole text's key is the fallback when no word comes out
+ * (owner report 2026-12-09).
  */
 internal fun savedWordKeys(
     word: String,
@@ -53,19 +54,85 @@ internal fun savedWordKeys(
     return keys.ifEmpty { listOfNotNull(knownWordKey(word)) }
 }
 
-/** [savedWordKeys] of the Practice cards in [language], for matching the video's subtitle tokens. */
-internal fun learningWordKeys(
+/**
+ * The [savedWordKeys] of each Practice card in [language], one pattern per card and in word order,
+ * so a saved phrase matches as a whole instead of marking each of its words everywhere
+ * (owner request 2026-12-09: "短语应该作为一个整体匹配").
+ */
+internal fun learningWordPatterns(
     savedWords: List<SavedWord>,
     language: String?,
-): Set<String> =
+): List<List<String>> =
     if (language == null) {
-        emptySet()
+        emptyList()
     } else {
         savedWords
             .filter { knownWordLanguage(it.wordLanguage) == language }
-            .flatMap { savedWordKeys(it.word, it.wordLanguage) }
-            .toSet()
+            .map { savedWordKeys(it.word, it.wordLanguage) }
+            .filter { it.isNotEmpty() }
+            .distinct()
     }
+
+/** [learningWordPatterns] flattened, for comprehension and Automatic known words. */
+internal fun learningWordKeys(
+    savedWords: List<SavedWord>,
+    language: String?,
+): Set<String> = learningWordPatterns(savedWords, language).flatten().toSet()
+
+/**
+ * The character ranges of [tokens] where a Practice pattern occurs. A single saved word matches by
+ * its dictionary form anywhere; a saved phrase matches only its contiguous words, in order.
+ * A phrase is skipped when one of its words is ignored or every word is already known, so a known
+ * or ignored word never leaves half a phrase marked. Overlapping matches merge into one underline.
+ */
+internal fun savedLearningRanges(
+    tokens: List<AnalyzedToken>,
+    patterns: List<List<String>>,
+    known: Set<String> = emptySet(),
+    ignored: Set<String> = emptySet(),
+): List<IntRange> {
+    val keyed = tokens.mapNotNull { token -> knownWordKey(token)?.let { key -> token to key } }
+    if (keyed.isEmpty() || patterns.isEmpty()) return emptyList()
+    val byFirst = HashMap<String, MutableList<List<String>>>()
+    patterns.forEach { pattern ->
+        if (pattern.isNotEmpty() && pattern.none { it in ignored } && pattern.any { it !in known }) {
+            byFirst.getOrPut(pattern.first()) { ArrayList() }.add(pattern)
+        }
+    }
+    byFirst.values.forEach { it.sortByDescending { pattern -> pattern.size } }
+    val matches = ArrayList<IntRange>()
+    for (index in keyed.indices) {
+        val pattern =
+            byFirst[keyed[index].second]?.firstOrNull { candidate ->
+                index + candidate.size <= keyed.size &&
+                    candidate.indices.all { keyed[index + it].second == candidate[it] }
+            } ?: continue
+        val start = keyed[index].first.startIndex
+        val end = keyed[index + pattern.size - 1].first.endIndex
+        if (start < end) matches += start until end
+    }
+    return mergedRanges(matches)
+}
+
+/** Overlapping or touching ranges as one, so a phrase inside another phrase draws one underline. */
+private fun mergedRanges(ranges: List<IntRange>): List<IntRange> {
+    if (ranges.isEmpty()) return emptyList()
+    val sorted = ranges.sortedBy { it.first }
+    val merged = ArrayList<IntRange>()
+    var current = sorted.first()
+    for (index in 1 until sorted.size) {
+        val next = sorted[index]
+        current =
+            if (next.first <= current.last + 1) {
+                current.first..maxOf(current.last, next.last)
+            } else {
+                merged += current
+                next
+            }
+    }
+    merged += current
+    return merged
+}
 
 /** The language a known-word list belongs to: the base code ("en" for "en-US", "zh" for "zh-Hans"). */
 internal fun knownWordLanguage(code: String?): String? =

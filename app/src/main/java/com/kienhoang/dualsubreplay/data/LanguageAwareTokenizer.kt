@@ -28,6 +28,15 @@ enum class PartOfSpeech(val label: String, val colorHex: Long) {
     }
 }
 
+/** Word kinds that carry grammar rather than meaning: articles, conjunctions, prepositions and pronouns. */
+internal val FUNCTION_WORD_PARTS =
+    setOf(
+        PartOfSpeech.PARTICLE,
+        PartOfSpeech.PREPOSITION,
+        PartOfSpeech.CONJUNCTION,
+        PartOfSpeech.PRONOUN,
+    )
+
 /**
  * An individual token extracted from subtitle text with timing and grammatical metadata.
  */

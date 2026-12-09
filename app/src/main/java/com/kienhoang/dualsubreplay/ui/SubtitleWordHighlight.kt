@@ -40,6 +40,7 @@ import com.kienhoang.dualsubreplay.data.SpanishMorphology
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.SubtitleWord
 import com.kienhoang.dualsubreplay.data.WordLinkStore
+import com.kienhoang.dualsubreplay.data.savedLearningRanges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -396,11 +397,16 @@ internal fun rememberAnnotatedSubtitleText(
             }
         }
     val learningWordRanges =
-        remember(wordMarkTokens, learningWordStudy?.known, learningWordStudy?.learning, learningWordStudy?.ignored) {
+        remember(wordMarkTokens, learningWordStudy?.known, learningWordStudy?.learningPatterns, learningWordStudy?.ignored) {
             if (learningWordStudy == null) {
                 emptyList()
             } else {
-                wordMarkTokens.filter(learningWordStudy::isLearning).map { it.startIndex until it.endIndex }
+                savedLearningRanges(
+                    wordMarkTokens,
+                    learningWordStudy.learningPatterns,
+                    learningWordStudy.known,
+                    learningWordStudy.ignored,
+                )
             }
         }
     val learningColor = learningWordUnderlineColor(MaterialTheme.colorScheme.tertiary)

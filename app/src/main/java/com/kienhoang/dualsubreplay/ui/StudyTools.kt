@@ -58,7 +58,7 @@ import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.VideoComprehension
 import com.kienhoang.dualsubreplay.data.knownWordKey
 import com.kienhoang.dualsubreplay.data.knownWordLanguage
-import com.kienhoang.dualsubreplay.data.learningWordKeys
+import com.kienhoang.dualsubreplay.data.learningWordPatterns
 import com.kienhoang.dualsubreplay.data.lineWordKeys
 import com.kienhoang.dualsubreplay.data.videoComprehension
 import kotlinx.coroutines.CoroutineScope
@@ -116,6 +116,10 @@ internal class StudyTools(
     var learning by mutableStateOf<Set<String>>(emptySet())
         internal set
 
+    /** The same saved words in word order, so a saved phrase marks as a whole in subtitles. */
+    var learningPatterns by mutableStateOf<List<List<String>>>(emptyList())
+        internal set
+
     var comprehension by mutableStateOf<VideoComprehension?>(null)
         internal set
 
@@ -160,8 +164,6 @@ internal class StudyTools(
 
     fun isNew(token: AnalyzedToken): Boolean = knownWordKey(token)?.let { it !in known && it !in learning && it !in ignored } ?: false
 
-    fun isLearning(token: AnalyzedToken): Boolean = knownWordKey(token)?.let { it in learning && it !in known && it !in ignored } ?: false
-
     fun setKnown(
         language: String,
         key: String,
@@ -189,6 +191,12 @@ internal class StudyTools(
 internal val LocalStudyTools = staticCompositionLocalOf<StudyTools?> { null }
 
 private val NO_WORDS = MutableStateFlow<Set<String>>(emptySet())
+
+/** The saved (Practice) words of the open video's language: flat keys for counts, patterns for marks. */
+private data class LearningWords(
+    val keys: Set<String>,
+    val patterns: List<List<String>>,
+)
 
 private val NO_COUNTS = MutableStateFlow<Map<String, Int>>(emptyMap())
 
@@ -221,10 +229,15 @@ internal fun rememberStudyTools(
     val lines = remember(state.segments) { state.segments.map { it.originalText } }
     val revision = tokenizerRevision()
     // Saved words become the same dictionary-form keys their tokens get ("bursting" → "burst"),
-    // worked out off the main thread. The old marks stay until the new set is ready.
-    var learning by remember { mutableStateOf(emptySet<String>()) }
+    // kept in word order so a phrase marks as a whole; worked out off the main thread. The old
+    // marks stay until the new set is ready.
+    var learning by remember { mutableStateOf(LearningWords(emptySet(), emptyList())) }
     LaunchedEffect(savedWords, wordsLanguage, revision) {
-        learning = withContext(Dispatchers.Default) { learningWordKeys(savedWords, wordsLanguage) }
+        learning =
+            withContext(Dispatchers.Default) {
+                val patterns = learningWordPatterns(savedWords, wordsLanguage)
+                LearningWords(patterns.flatten().toSet(), patterns)
+            }
     }
     val videoId = state.activeVideoId
     // The last result stays while a new one is worked out, so the score does not blink when lines change.
@@ -237,9 +250,12 @@ internal fun rememberStudyTools(
         value = videoId to withContext(Dispatchers.Default) { lineWordKeys(segments, sourceCode) }
     }
     val lineKeys = counted?.takeIf { it.first == videoId }?.second
-    val comprehension = remember(lineKeys, known, learning, ignored) { lineKeys?.let { videoComprehension(it, known, learning, ignored) } }
+    val comprehension =
+        remember(lineKeys, known, learning, ignored) {
+            lineKeys?.let { videoComprehension(it, known, learning.keys, ignored) }
+        }
     LaunchedEffect(settings.ankiDroid) { tools.ankiInstalled = settings.ankiDroid && tools.anki.installed() }
-    CountPlayedLines(tools, state, language, lineKeys, learning, settings)
+    CountPlayedLines(tools, state, language, lineKeys, learning.keys, settings)
     SideEffect {
         tools.settings = settings
         tools.language = language
@@ -247,7 +263,8 @@ internal fun rememberStudyTools(
         tools.known = known
         tools.ignored = ignored
         tools.seen = seen
-        tools.learning = learning
+        tools.learning = learning.keys
+        tools.learningPatterns = learning.patterns
         tools.comprehension = comprehension
     }
     return tools
