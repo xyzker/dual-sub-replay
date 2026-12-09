@@ -156,9 +156,9 @@ class LearningPlayerRootTest {
     }
 
     @Test
-    fun portraitOverlayDefaultsNearTheBottomAndStaysBounded() {
-        assertEquals(84, portraitLearningOverlayTopPaddingDp(0))
-        assertEquals(181, portraitLearningOverlayTopPaddingDp(393))
+    fun portraitOverlayStartsAtTheTopAndStaysBounded() {
+        assertEquals(0, portraitLearningOverlayTopPaddingDp(0))
+        assertEquals(169, portraitLearningOverlayTopPaddingDp(393))
         assertEquals(320, portraitLearningOverlayTopPaddingDp(1_000))
         assertTrue(
             portraitLearningOverlayTopPaddingDp(393, 1f) >
@@ -167,11 +167,27 @@ class LearningPlayerRootTest {
     }
 
     @Test
-    fun overlayPositionSliderMapsHigherToLargerBottomPadding() {
-        assertEquals(180, overlayBottomPaddingDp(0f))
-        assertEquals(42, overlayBottomPaddingDp(DEFAULT_OVERLAY_VERTICAL_POSITION))
-        assertEquals(20, overlayBottomPaddingDp(1f))
+    fun landscapeOverlayTravelsFromTheTopEdgeToItsLowestPosition() {
+        assertEquals(0, landscapeOverlayTopPaddingDp(0f, 400))
+        assertEquals(landscapeOverlayDragTravelDp(400), landscapeOverlayTopPaddingDp(1f, 400))
+        assertTrue(landscapeOverlayTopPaddingDp(1f, 400) > 0)
+        assertTrue(
+            landscapeOverlayTopPaddingDp(0.5f, 400) <
+                landscapeOverlayTopPaddingDp(1f, 400),
+        )
         assertEquals(DEFAULT_OVERLAY_VERTICAL_POSITION, normalizeOverlayVerticalPosition(Float.NaN))
+    }
+
+    @Test
+    fun dragTravelMatchesTheVisiblePortraitRange() {
+        val top = portraitLearningOverlayTopPaddingDp(393, position = 0f, screenHeightDp = 800)
+        val bottom = portraitLearningOverlayTopPaddingDp(393, position = 1f, screenHeightDp = 800)
+        assertEquals(bottom - top, portraitOverlayDragTravelDp(393, 800, lockToVideo = false))
+        assertEquals(
+            portraitLearningOverlayTopPaddingDp(360, position = 1f, screenHeightDp = 800, lockToVideo = true) -
+                portraitLearningOverlayTopPaddingDp(360, position = 0f, screenHeightDp = 800, lockToVideo = true),
+            portraitOverlayDragTravelDp(360, 800, lockToVideo = true),
+        )
     }
 
     @Test
@@ -214,6 +230,10 @@ class LearningPlayerRootTest {
         assertEquals(PLAYER_CONTROLS_AVOIDANCE_LIFT_DP, playerControlsAvoidanceLiftDp(true, true))
         assertEquals(0, playerControlsAvoidanceLiftDp(true, false))
         assertEquals(0, playerControlsAvoidanceLiftDp(false, true))
+        // Edge line buttons appear only after a touch shows the player's controls.
+        assertTrue(overlayLineButtonsVisible(hasLineButtons = true, playerControlsVisible = true))
+        assertFalse(overlayLineButtonsVisible(hasLineButtons = true, playerControlsVisible = false))
+        assertFalse(overlayLineButtonsVisible(hasLineButtons = false, playerControlsVisible = true))
     }
 
     @Test
@@ -271,23 +291,20 @@ class LearningPlayerRootTest {
     @Test
     fun fullscreenOverlayCanTravelFromTopToBottom() {
         val screenHeight = 800
-        val top = fullscreenOverlayBottomPaddingDp(0f, screenHeight)
-        val bottom = fullscreenOverlayBottomPaddingDp(1f, screenHeight)
-        assertTrue("position 0 should reach the top", top >= screenHeight - FULLSCREEN_OVERLAY_ESTIMATED_HEIGHT_DP - 60)
-        assertEquals(0, bottom)
-        assertTrue(
-            fullscreenOverlayBottomPaddingDp(0.4f, screenHeight) >
-                fullscreenOverlayBottomPaddingDp(0.6f, screenHeight),
-        )
-        // Player-control avoidance lifts the box but clamps at the top edge.
-        assertTrue(fullscreenOverlayBottomPaddingDp(1f, screenHeight, PLAYER_CONTROLS_AVOIDANCE_LIFT_DP) >= 0)
+        assertEquals("position 0 should reach the exact top", 0, fullscreenOverlayTopPaddingDp(0f, screenHeight))
         assertEquals(
             fullscreenOverlayDragTravelDp(screenHeight),
-            fullscreenOverlayBottomPaddingWithControlsDp(
-                position = 0f,
-                screenHeightDp = screenHeight,
-                controlsLiftDp = PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
-            ),
+            fullscreenOverlayTopPaddingDp(1f, screenHeight),
+        )
+        assertTrue(
+            fullscreenOverlayTopPaddingDp(0.6f, screenHeight) >
+                fullscreenOverlayTopPaddingDp(0.4f, screenHeight),
+        )
+        // Player-control avoidance lifts the box but clamps at the top edge.
+        assertEquals(0, fullscreenOverlayTopPaddingDp(0f, screenHeight, PLAYER_CONTROLS_AVOIDANCE_LIFT_DP))
+        assertEquals(
+            fullscreenOverlayDragTravelDp(screenHeight) - PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+            fullscreenOverlayTopPaddingDp(1f, screenHeight, PLAYER_CONTROLS_AVOIDANCE_LIFT_DP),
         )
     }
 
@@ -321,7 +338,7 @@ class LearningPlayerRootTest {
 
         val unlockedTop = portraitLearningOverlayTopPaddingDp(screenWidth, position = 0f, screenHeightDp = screenHeight, lockToVideo = false)
         val unlockedBottom = portraitLearningOverlayTopPaddingDp(screenWidth, position = 1f, screenHeightDp = screenHeight, lockToVideo = false)
-        assertEquals(84, unlockedTop)
+        assertEquals(0, unlockedTop)
         assertTrue("Unlocked bottom padding should reach lower screen area, was $unlockedBottom", unlockedBottom > 600)
     }
 }

@@ -38,17 +38,8 @@ class ShortsOverlayTest {
 
     @Test
     fun theBoxOutsideFullscreenFitsItsTextUpToItsOldWidth() {
-        // A 400dp-wide phone: 90% is 360dp, minus the box's side padding.
+        // A 400dp-wide phone: 90% is 360dp, minus the box's side padding. The previous/next buttons
+        // sit on the screen edges now, so they take no room inside the box.
         assertEquals(332, fullscreenOverlayTextMaxWidthDp(400, actionsVisible = false, widthFraction = OVERLAY_MAX_WIDTH_FRACTION))
-        // Previous and Next take their room beside the line.
-        assertEquals(
-            244,
-            fullscreenOverlayTextMaxWidthDp(
-                400,
-                actionsVisible = false,
-                lineButtonsVisible = true,
-                widthFraction = OVERLAY_MAX_WIDTH_FRACTION,
-            ),
-        )
     }
 }

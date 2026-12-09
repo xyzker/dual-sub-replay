@@ -140,6 +140,13 @@ fun DualSubApp(
         viewModel::translateSubtitleText,
         meaningInSentence = { tap -> viewModel.meaningInContext(tap) },
         ankiCard = viewModel::ankiCard,
+        practice = { tap ->
+            PracticeActions(
+                saved = savedWords.firstOrNull { it.id == viewModel.practiceCard(tap).id },
+                save = { meaning -> viewModel.saveTapToPractice(tap, meaning) },
+                remove = { card -> viewModel.vocabulary.remove(card.id) },
+            )
+        },
         translateFrom = viewModel::translateLineText,
         translateAgain = viewModel::translateLineAgain,
         dictionary = viewModel::dictionaryFor,

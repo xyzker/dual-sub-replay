@@ -56,12 +56,14 @@ internal fun DictionaryCard(
     modifier: Modifier = Modifier,
     /** Tighter for the tap bar over the video: smaller type and gaps, and no source line. */
     compact: Boolean = false,
+    /** The English → Chinese tap bar shows the word and IPA in its own header, so it hides this pill. */
+    showIpaPill: Boolean = true,
 ) {
     Column(
         modifier.fillMaxWidth().testTag("dictionary_card"),
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
     ) {
-        if (ipa != null) IpaPill(ipa, onSpeak, compact)
+        if (ipa != null && showIpaPill) IpaPill(ipa, onSpeak, compact)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("dictionary_loading"))
         if (entry == null) return@Column
         if (entry.meanings.isNotEmpty()) {

@@ -287,6 +287,14 @@ internal val youtubePlayerControlsVisible = MutableStateFlow(false)
 internal val youtubeNativeDialogVisible = MutableStateFlow(false)
 internal val youtubeFullscreenActive = MutableStateFlow(false)
 
+/** When the learner last touched the page, for controls that should appear only after a touch. */
+internal val youtubePageTouchAt = MutableStateFlow(0L)
+
+/** Marks a touch now, from the page's own listener or from a Compose control over the video. */
+internal fun recordPageTouch() {
+    youtubePageTouchAt.value = android.os.SystemClock.elapsedRealtime()
+}
+
 /** The watch page player's last reported frame; kept while the page briefly has no player. */
 internal val youtubePlayerFrame = MutableStateFlow<PagePlayerFrame?>(null)
 

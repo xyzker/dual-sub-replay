@@ -30,13 +30,15 @@ class FontScaleTest {
         val singleLineBoxHeight = (16 + 2 + (21 + 18) * MAX_FONT_SCALE).toInt()
         assertTrue(fullscreenOverlayEstimatedHeightDp(MAX_FONT_SCALE) >= singleLineBoxHeight)
 
-        val top = fullscreenOverlayBottomPaddingDp(0f, screenHeight, fontScale = MAX_FONT_SCALE)
-        assertEquals(screenHeight - fullscreenOverlayEstimatedHeightDp(MAX_FONT_SCALE), top)
-        assertEquals(0, fullscreenOverlayBottomPaddingDp(1f, screenHeight, fontScale = MAX_FONT_SCALE))
+        assertEquals(0, fullscreenOverlayTopPaddingDp(0f, screenHeight, fontScale = MAX_FONT_SCALE))
         assertEquals(
             fullscreenOverlayDragTravelDp(screenHeight, MAX_FONT_SCALE),
-            fullscreenOverlayBottomPaddingWithControlsDp(
-                position = 0f,
+            fullscreenOverlayTopPaddingDp(1f, screenHeight, fontScale = MAX_FONT_SCALE),
+        )
+        assertEquals(
+            fullscreenOverlayDragTravelDp(screenHeight, MAX_FONT_SCALE) - PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
+            fullscreenOverlayTopPaddingDp(
+                position = 1f,
                 screenHeightDp = screenHeight,
                 controlsLiftDp = PLAYER_CONTROLS_AVOIDANCE_LIFT_DP,
                 fontScale = MAX_FONT_SCALE,

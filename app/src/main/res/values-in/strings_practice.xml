@@ -161,6 +161,7 @@
     <string name="practice_save_notes">Simpan catatan</string>
     <string name="word_card_save_to_practice">Simpan ke Latihan</string>
     <string name="word_card_in_practice">Di Latihan</string>
+    <string name="practice_remove_from_practice">Hapus dari Latihan</string>
     <string name="word_card_saved_note">Tersimpan. Temukan kapan saja di tab Latihan.</string>
     <string name="word_card_saved_and_sent">Tersimpan ke Latihan dan terkirim ke %1$s.</string>
     <string name="word_card_ask_ai">Tanya AI</string>

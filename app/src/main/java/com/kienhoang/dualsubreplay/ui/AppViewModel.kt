@@ -73,6 +73,7 @@ import com.kienhoang.dualsubreplay.data.retireLegacyDownloadJobs
 import com.kienhoang.dualsubreplay.data.savedWordFrom
 import com.kienhoang.dualsubreplay.data.storedDailyGoalMinutes
 import com.kienhoang.dualsubreplay.data.storedPageTokenMode
+import com.kienhoang.dualsubreplay.data.validClipRange
 import com.kienhoang.dualsubreplay.playback.VideoPositionStore
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
 import com.kienhoang.dualsubreplay.playback.WebVideoPlayback
@@ -1433,6 +1434,19 @@ class AppViewModel internal constructor(
         tap: WordTap,
         meaning: String,
     ): SavedWord = savedWordFrom(learningSelectionOf(tap), meaning, online = false)
+
+    /** The Practice card [tap] is saved as, with no meaning; its id tells whether the bar's bookmark is filled. */
+    internal fun practiceCard(tap: WordTap): SavedWord = savedWordFrom(learningSelectionOf(tap), "", online = false)
+
+    /** Saves [tap] to Practice from the tap bar's bookmark, as the word card's Save to Practice does. */
+    internal suspend fun saveTapToPractice(
+        tap: WordTap,
+        meaning: String,
+    ): SavedWord {
+        val selection = learningSelectionOf(tap)
+        val canClip = validClipRange(selection.videoId, selection.segment?.startMs ?: -1, selection.segment?.endMs ?: -1)
+        return saveWord(selection, meaning, online = readStudySettings(preferences).savedWordVideoExample && canClip)
+    }
 
     /** [meaningInContext] for a selection in the bar above a subtitle line, before any word card opens. */
     internal suspend fun meaningInContext(tap: WordTap): ContextMeaning = meaningInContext(learningSelectionOf(tap))

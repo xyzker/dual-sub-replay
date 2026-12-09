@@ -18,8 +18,8 @@
     <string name="study_listen_shown_plays">带字幕</string>
     <string name="study_listen_pause_after_title">最后一遍后暂停</string>
     <string name="study_listen_pause_after_description">停在这一句，直到你按播放。</string>
-    <string name="study_overlay_line_buttons_title">字幕框上的上一句和下一句按钮</string>
-    <string name="study_overlay_line_buttons_description">句前的 ⏮ 播放上一句；句后的 ⏭ 播放下一句。</string>
+    <string name="study_overlay_line_buttons_title">屏幕两侧的上一句和下一句按钮</string>
+    <string name="study_overlay_line_buttons_description">左侧的 ⏮ 播放上一句；右侧的 ⏭ 播放下一句。视频控制栏显示时它们才出现。</string>
     <string name="study_overlay_previous_line">播放上一句</string>
     <string name="study_overlay_next_line">播放下一句</string>
     <string name="study_play_mode_dictation">听写</string>
@@ -43,7 +43,7 @@
     <string name="study_known_words_title">已认识的词</string>
     <string name="study_known_words_description">显示每个视频中你已认识的比例。自动模式下，在足够多的行中见过的词也会算作已认识（每行在每个视频中只算一次；已保存的词不计）。手动模式只使用词卡上的“我认识这个词”。</string>
     <string name="study_mark_new_words_title">在字幕中标记新词</string>
-    <string name="study_mark_new_words_description">给既不认识也没保存的词加上浅色背景。</string>
+    <string name="study_mark_new_words_description">给既不认识也没保存的词加上彩色下划线。</string>
     <string name="study_known_words_clear">清除已认识的词</string>
     <string name="study_known_from_anki">从 Anki 添加单词</string>
     <string name="study_known_from_anki_title">来自 Anki 的已认识单词</string>
@@ -198,7 +198,7 @@
     <string name="study_card_front_fill_gap_description">正面显示隐藏了单词的句子；背面在原位置显示这个单词和它的释义。</string>
     <string name="study_ignore_word_toggle">忽略这个词</string>
     <string name="study_mark_learning_words_title">在字幕中标记已保存的词</string>
-    <string name="study_mark_learning_words_description">在字幕中用暖色背景标出已保存到练习中的单词。</string>
+    <string name="study_mark_learning_words_description">在字幕中用暖色下划线标出已保存到练习中的单词。</string>
     <string name="study_bottom_touch_lock_title">视频下方防误触锁定</string>
     <string name="study_bottom_touch_lock_description">在竖屏模式下阻止误触播放器下方的评论和推荐视频。点击锁定标签上的 ✕ 可随时解锁。</string>
     <string name="study_bottom_touch_lock_active">防误触锁定</string>

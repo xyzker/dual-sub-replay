@@ -1,16 +1,21 @@
 package com.kienhoang.dualsubreplay.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,8 +23,10 @@ import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.abs
 
 /**
  * lion737's #81 requests of 2026-12-03/04: Listen first play counts and ↻ / ▶ on the subtitle box; the
@@ -87,26 +94,38 @@ class ListenPlaysAndLineButtonsUiTest {
         var nexts = 0
         composeRule.setContent {
             DualSubTheme {
-                LearningSubtitleOverlay(
-                    content =
-                        LearningOverlayContent(
-                            originalText = "So a change in leader in one member state can",
-                            translatedText = "Vì vậy, một sự thay đổi lãnh đạo ở một quốc gia thành viên có thể",
-                            statusText = null,
-                            segment = SubtitleSegment(1, 1_000, 3_000, "So a change in leader in one member state can"),
-                        ),
-                    fontScale = 1f,
-                    lineButtons = OverlayLineButtons(onPrevious = { previous++ }, onNext = { nexts++ }),
-                    onSettings = {},
-                    onClose = {},
-                )
+                Box(Modifier.fillMaxSize()) {
+                    LearningSubtitleOverlay(
+                        content =
+                            LearningOverlayContent(
+                                originalText = "So a change in leader in one member state can",
+                                translatedText = "Vì vậy, một sự thay đổi lãnh đạo ở một quốc gia thành viên có thể",
+                                statusText = null,
+                                segment = SubtitleSegment(1, 1_000, 3_000, "So a change in leader in one member state can"),
+                            ),
+                        fontScale = 1f,
+                        onSettings = {},
+                        onClose = {},
+                    )
+                    OverlayLineButtonsLayer(
+                        lineButtons = OverlayLineButtons(onPrevious = { previous++ }, onNext = { nexts++ }),
+                        backgroundColor = Color.Black,
+                    )
+                }
             }
         }
         composeRule.onNodeWithTag("overlay_previous_line").assertIsDisplayed()
         composeRule.onNodeWithTag("overlay_next_line").assertIsDisplayed()
+        // The buttons sit at the middle of the screen's left and right edges, not inside the box.
+        val screen = composeRule.onRoot().getBoundsInRoot()
+        val previousButton = composeRule.onNodeWithTag("overlay_previous_line").getBoundsInRoot()
+        val nextButton = composeRule.onNodeWithTag("overlay_next_line").getBoundsInRoot()
+        assertTrue(previousButton.left.value <= screen.left.value + 24f)
+        assertTrue(nextButton.right.value >= screen.right.value - 24f)
+        val previousCenter = (previousButton.top.value + previousButton.bottom.value) / 2f
+        assertTrue(abs(previousCenter - (screen.top.value + screen.bottom.value) / 2f) < 32f)
         composeRule.waitForIdle()
-        // A screen capture came back blank here (PR #303's first run); the node's own image does not.
-        saveUiEvidence("overlay-previous-and-next-buttons", composeRule.onNodeWithTag("learning_subtitle_overlay").captureToImage())
+        saveUiEvidence("overlay-previous-and-next-buttons", composeRule.onRoot().captureToImage())
         composeRule.onNodeWithTag("overlay_previous_line").performClick()
         composeRule.onNodeWithTag("overlay_next_line").performClick()
         assertEquals(1, previous)
@@ -119,29 +138,56 @@ class ListenPlaysAndLineButtonsUiTest {
         var nexts = 0
         composeRule.setContent {
             DualSubTheme {
-                LearningSubtitleOverlay(
-                    content =
-                        LearningOverlayContent(
-                            originalText = null,
-                            translatedText = null,
-                            statusText = "Waiting for the next caption…",
-                            betweenLines = true,
-                        ),
-                    fontScale = 1f,
-                    lineButtons = OverlayLineButtons(onPrevious = { previous++ }, onNext = { nexts++ }),
-                    onSettings = {},
-                    onClose = {},
-                )
+                Box(Modifier.fillMaxSize()) {
+                    LearningSubtitleOverlay(
+                        content =
+                            LearningOverlayContent(
+                                originalText = null,
+                                translatedText = null,
+                                statusText = "Waiting for the next caption…",
+                                betweenLines = true,
+                            ),
+                        fontScale = 1f,
+                        onSettings = {},
+                        onClose = {},
+                    )
+                    OverlayLineButtonsLayer(
+                        lineButtons = OverlayLineButtons(onPrevious = { previous++ }, onNext = { nexts++ }),
+                        backgroundColor = Color.Black,
+                    )
+                }
             }
         }
         composeRule.onNodeWithTag("overlay_previous_line").assertIsDisplayed()
         composeRule.onNodeWithTag("overlay_next_line").assertIsDisplayed()
         composeRule.waitForIdle()
-        saveUiEvidence("overlay-buttons-between-lines", composeRule.onNodeWithTag("learning_subtitle_overlay").captureToImage())
+        saveUiEvidence("overlay-buttons-between-lines", composeRule.onRoot().captureToImage())
         composeRule.onNodeWithTag("overlay_previous_line").performClick()
         composeRule.onNodeWithTag("overlay_next_line").performClick()
         assertEquals(1, previous)
         assertEquals(1, nexts)
+    }
+
+    @Test
+    fun theSubtitleBoxItselfHasNoLineButtons() {
+        composeRule.setContent {
+            DualSubTheme {
+                LearningSubtitleOverlay(
+                    content =
+                        LearningOverlayContent(
+                            originalText = "So a change in leader in one member state can",
+                            translatedText = null,
+                            statusText = null,
+                            segment = SubtitleSegment(1, 1_000, 3_000, "So a change in leader in one member state can"),
+                        ),
+                    fontScale = 1f,
+                    onSettings = {},
+                    onClose = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("overlay_previous_line").assertDoesNotExist()
+        composeRule.onNodeWithTag("overlay_next_line").assertDoesNotExist()
     }
 
     @Test

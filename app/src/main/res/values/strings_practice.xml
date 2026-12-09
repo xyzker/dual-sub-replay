@@ -171,6 +171,7 @@
     <string name="practice_save_notes">Save notes</string>
     <string name="word_card_save_to_practice">Save to Practice</string>
     <string name="word_card_in_practice">In Practice</string>
+    <string name="practice_remove_from_practice">Remove from Practice</string>
     <string name="word_card_saved_note">Saved. Find it any time in the Practice tab.</string>
     <string name="word_card_saved_and_sent">Saved to Practice and sent to %1$s.</string>
     <string name="word_card_ask_ai">Ask AI</string>

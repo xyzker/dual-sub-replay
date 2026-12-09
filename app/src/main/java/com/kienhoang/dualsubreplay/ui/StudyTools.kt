@@ -69,11 +69,11 @@ import kotlinx.coroutines.withContext
 /** How long the Known % score takes to reach a new number. */
 private const val SCORE_ANIMATION_MS = 600
 
-/** How strongly a new word's background shows the highlight color. */
-private const val NEW_WORD_TINT_ALPHA = 0.24f
+/** How strongly a new word's underline shows the highlight color. */
+private const val NEW_WORD_UNDERLINE_ALPHA = 0.90f
 
-/** How strongly a saved (learning) word's background shows the warm accent color. */
-private const val LEARNING_WORD_TINT_ALPHA = 0.28f
+/** How strongly a saved (learning) word's underline shows the warm accent color. */
+private const val LEARNING_WORD_UNDERLINE_ALPHA = 0.90f
 
 /**
  * The Study tools of the open video (Settings → Study tools): its known words and how much of it is
@@ -280,11 +280,11 @@ private fun CountPlayedLines(
     DisposableEffect(tools) { onDispose { tools.repository.flushSoon() } }
 }
 
-/** The background of a word that is neither known nor saved, from the highlight color. */
-internal fun newWordTint(highlight: Color) = highlight.copy(alpha = NEW_WORD_TINT_ALPHA)
+/** The underline of a word that is neither known nor saved, from the highlight color. */
+internal fun newWordUnderlineColor(highlight: Color) = highlight.copy(alpha = NEW_WORD_UNDERLINE_ALPHA)
 
-/** The warm background of a word saved in Practice, from the theme's tertiary color. */
-internal fun learningWordTint(tertiary: Color) = tertiary.copy(alpha = LEARNING_WORD_TINT_ALPHA)
+/** The warm underline of a word saved in Practice, from the theme's tertiary color. */
+internal fun learningWordUnderlineColor(tertiary: Color) = tertiary.copy(alpha = LEARNING_WORD_UNDERLINE_ALPHA)
 
 /** "Known 78%" in the subtitle panel's header; opens how much of the video is known. */
 @Composable

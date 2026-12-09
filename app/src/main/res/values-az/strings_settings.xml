@@ -137,7 +137,7 @@
     <string name="settings_tap_bar_reading_title">Toxunma panelində tələffüz</string>
     <string name="settings_tap_bar_reading_description">Bir sözə toxunanda yuxarıdakı panel onun necə oxunduğunu da göstərir: ingilis dili üçün IPA, yapon dili üçün kana, çin dili üçün pinyin.</string>
     <string name="settings_tap_bar_buttons_title">Toxunma panelinin düymələri</string>
-    <string name="settings_tap_bar_buttons_description">Toxunduğunuz sözün üstündəki paneldə hansı düymələrin görünəcəyini seçin. Qalanları onun ▾ siyahısında qalır. Anki-yə əlavə et, Fləşkartlar və Anki kart göndərə bildikdə görünür; bir gündə ▾ siyahısından 3 dəfə seçdikdən sonra onun ikonu panelə əlavə olunur.</string>
+    <string name="settings_tap_bar_buttons_description">Toxunduğunuz sözün üstündəki paneldə hansı düymələrin görünəcəyini seçin. Qalanları onun ▾ siyahısında qalır. Anki-yə əlavə et, Fləşkartlar və Anki kart göndərə bildikdə görünür; bir gündə ▾ siyahısından 3 dəfə seçdikdən sonra onun ikonu panelə əlavə olunur. İngilis → Çin lüğət panelində bütün əməliyyatlar ▾ siyahısında qalır.</string>
     <string name="settings_word_learning_mode_title">Sözləri nitq hissəsinə görə rənglə</string>
     <string name="settings_word_learning_mode_description">Cümlə quruluşunu görmək üçün sözləri qrammatik roluna görə (isimlər, fellər, sifətlər, ədatlar) rəngləyir.</string>
     <string name="settings_word_types_title">Söz növləri</string>

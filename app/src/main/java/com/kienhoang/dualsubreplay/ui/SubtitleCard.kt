@@ -430,7 +430,7 @@ private fun OriginalCardText(
             onBlankTap = onReplay,
         )
     } else {
-        Text(
+        SubtitleLineText(
             text = annotatedOriginal,
             modifier = Modifier.lineSide(annotatedOriginal, LocalLayoutDirection.current),
             style = LocalTextStyle.current.inLineDirection(),
@@ -509,7 +509,7 @@ private fun TranslatedCardText(
             alignedOriginalTokens = originalTokens,
         )
     } else {
-        Text(
+        SubtitleLineText(
             text = annotatedTrans,
             modifier = Modifier.lineSide(annotatedTrans, LocalLayoutDirection.current),
             style = LocalTextStyle.current.inLineDirection(),

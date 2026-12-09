@@ -18,8 +18,8 @@
     <string name="study_listen_shown_plays">자막과 함께</string>
     <string name="study_listen_pause_after_title">마지막 재생 후 일시정지</string>
     <string name="study_listen_pause_after_description">재생을 누를 때까지 그 줄에서 멈춥니다.</string>
-    <string name="study_overlay_line_buttons_title">자막 상자에 이전·다음 버튼</string>
-    <string name="study_overlay_line_buttons_description">줄 앞의 ⏮는 이전 줄을, 뒤의 ⏭는 다음 줄을 재생합니다.</string>
+    <string name="study_overlay_line_buttons_title">화면 양쪽의 이전·다음 버튼</string>
+    <string name="study_overlay_line_buttons_description">왼쪽 가장자리의 ⏮는 이전 줄을, 오른쪽 가장자리의 ⏭는 다음 줄을 재생합니다. 동영상 컨트롤이 보일 때만 나타납니다.</string>
     <string name="study_overlay_previous_line">이전 줄 재생</string>
     <string name="study_overlay_next_line">다음 줄 재생</string>
     <string name="study_play_mode_dictation">받아쓰기</string>
@@ -43,7 +43,7 @@
     <string name="study_known_words_title">아는 단어</string>
     <string name="study_known_words_description">각 동영상에서 이미 아는 비율을 보여 줍니다. 자동은 충분한 줄에서 본 단어도 아는 단어로 셉니다(한 줄은 동영상마다 한 번만 세고, 저장한 단어는 세지 않습니다). 수동은 단어 카드의 \"이 단어를 알아요\"만 사용합니다.</string>
     <string name="study_mark_new_words_title">자막에서 새 단어 표시</string>
-    <string name="study_mark_new_words_description">모르고 저장하지 않은 단어에 옅은 배경을 넣습니다.</string>
+    <string name="study_mark_new_words_description">모르고 저장하지 않은 단어에 색 밑줄을 넣습니다.</string>
     <string name="study_known_words_clear">아는 단어 지우기</string>
     <string name="study_known_from_anki">Anki에서 단어 추가</string>
     <string name="study_known_from_anki_title">Anki의 아는 단어</string>
@@ -198,7 +198,7 @@
     <string name="study_card_front_fill_gap_description">앞면에는 단어를 가린 문장을, 뒷면에는 그 자리에 단어와 뜻을 보여 줍니다.</string>
     <string name="study_ignore_word_toggle">이 단어 무시</string>
     <string name="study_mark_learning_words_title">자막에서 저장한 단어 표시</string>
-    <string name="study_mark_learning_words_description">연습에 저장한 단어에 자막에서 따뜻한 색 배경을 넣습니다.</string>
+    <string name="study_mark_learning_words_description">연습에 저장한 단어에 자막에서 따뜻한 색 밑줄을 넣습니다.</string>
     <string name="study_bottom_touch_lock_title">동영상 아래 터치 잠금</string>
     <string name="study_bottom_touch_lock_description">세로 화면에서 플레이어 아래의 댓글과 추천 동영상에 실수로 닿는 것을 막습니다. 잠금 배지의 ✕를 누르면 언제든 해제됩니다.</string>
     <string name="study_bottom_touch_lock_active">터치 잠금</string>

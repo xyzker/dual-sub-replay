@@ -18,8 +18,8 @@
     <string name="study_listen_shown_plays">With subtitles</string>
     <string name="study_listen_pause_after_title">Pause after the last play</string>
     <string name="study_listen_pause_after_description">Waits on the line until you press play.</string>
-    <string name="study_overlay_line_buttons_title">Previous and Next buttons on the subtitle box</string>
-    <string name="study_overlay_line_buttons_description">⏮ before the line plays the previous line; ⏭ after it plays the next line.</string>
+    <string name="study_overlay_line_buttons_title">Previous and Next buttons on the screen edges</string>
+    <string name="study_overlay_line_buttons_description">⏮ at the left edge plays the previous line; ⏭ at the right edge plays the next. They show while the video\'s controls are visible.</string>
     <string name="study_overlay_previous_line">Play the previous line</string>
     <string name="study_overlay_next_line">Play the next line</string>
     <string name="study_play_mode_dictation">Dictation</string>
@@ -43,7 +43,7 @@
     <string name="study_known_words_title">Known words</string>
     <string name="study_known_words_description">Shows how much of each video you already know. Automatic also counts a word as known once you have seen it in enough lines (each line counts once per video; saved words are not counted). Manual uses only \"I know this word\" on the word card.</string>
     <string name="study_mark_new_words_title">Mark new words in subtitles</string>
-    <string name="study_mark_new_words_description">Gives words that are neither known nor saved a light background.</string>
+    <string name="study_mark_new_words_description">Gives words that are neither known nor saved a colored underline.</string>
     <string name="study_known_words_clear">Clear known words</string>
     <string name="study_known_from_anki">Add words from Anki</string>
     <string name="study_known_from_anki_title">Known words from Anki</string>
@@ -206,7 +206,7 @@
     <string name="study_card_front_fill_gap_description">The front shows the sentence with the word hidden; the back shows the word in its place, with its meaning.</string>
     <string name="study_ignore_word_toggle">Ignore this word</string>
     <string name="study_mark_learning_words_title">Mark saved words in subtitles</string>
-    <string name="study_mark_learning_words_description">Gives words saved in Practice a warm highlight in subtitles.</string>
+    <string name="study_mark_learning_words_description">Underlines words saved in Practice in a warm color.</string>
     <string name="study_bottom_touch_lock_title">Touch lock below video</string>
     <string name="study_bottom_touch_lock_description">Blocks accidental taps on comments and recommended videos below the player in portrait view. Tap ✕ on the lock badge to unlock anytime.</string>
     <string name="study_bottom_touch_lock_active">Touch lock</string>

@@ -161,6 +161,7 @@
     <string name="practice_save_notes">Lưu ghi chú</string>
     <string name="word_card_save_to_practice">Lưu vào Luyện tập</string>
     <string name="word_card_in_practice">Đã có trong Luyện tập</string>
+    <string name="practice_remove_from_practice">Xóa khỏi Luyện tập</string>
     <string name="word_card_saved_note">Đã lưu. Bạn có thể xem lại bất cứ lúc nào trong thẻ Luyện tập.</string>
     <string name="word_card_saved_and_sent">Đã lưu vào Luyện tập và gửi sang %1$s.</string>
     <string name="word_card_ask_ai">Hỏi AI</string>

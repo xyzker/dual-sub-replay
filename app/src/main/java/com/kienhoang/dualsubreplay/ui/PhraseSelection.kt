@@ -35,11 +35,16 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.BookmarkAdded
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -47,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +93,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -263,6 +270,13 @@ internal fun japaneseDictionaryNote(status: JapaneseDictionaryStatus): Int? =
         else -> null
     }
 
+/** The tap bar's Practice bookmark for one tap: the saved card (null when it is not saved), save and remove. */
+internal class PracticeActions(
+    val saved: SavedWord?,
+    val save: suspend (meaning: String) -> SavedWord?,
+    val remove: suspend (card: SavedWord) -> Unit,
+)
+
 /** Actions the app root supplies to every selectable subtitle line. */
 internal class PhraseActions(
     val pause: () -> Unit = {},
@@ -298,6 +312,8 @@ internal class PhraseActions(
     val ankiCard: ((tap: WordTap, meaning: String) -> SavedWord)? = null,
     /** Counts an Add to Anki picked from the ▾ list; true when that puts its icon in the bar from now on. */
     val ankiPickedFromList: () -> Boolean = { false },
+    /** The Practice bookmark for this tap, or null when the bar hides it; see [PracticeActions]. */
+    val practice: ((tap: WordTap) -> PracticeActions?)? = null,
     /**
      * [pronounce], [select] and [translate] for a line in a language of its own: the third subtitle
      * line (25kiuo, Discussion #81, 2026-11-21). Its words are read in [language] and translated into
@@ -412,6 +428,7 @@ internal fun BindPhraseActions(
     translate: suspend (text: String, translated: Boolean) -> String,
     meaningInSentence: suspend (WordTap) -> ContextMeaning = { ContextMeaning.None },
     ankiCard: ((WordTap, String) -> SavedWord)? = null,
+    practice: ((WordTap) -> PracticeActions?)? = null,
     translateFrom: (suspend (text: String, language: String) -> String)? = null,
     translateAgain: (suspend (SubtitleSegment) -> TranslateAgainResult)? = null,
     dictionary: (suspend (text: String, wordLanguage: String, meaningLanguage: String) -> DictionaryEntry?)? = null,
@@ -475,6 +492,7 @@ internal fun BindPhraseActions(
                 readingInBar = readTapBarReading(context),
                 buttons = readTapBarButtons(context),
                 ankiCard = ankiCard,
+                practice = practice,
                 ankiPickedFromList = { countAnkiPickedFromList(context.getSharedPreferences("dual_sub_preferences", 0)) },
                 openGoogleTranslate = { text ->
                     when (sendToGoogleTranslate(context, text)) {
@@ -659,6 +677,7 @@ internal fun SelectableSubtitleText(
         } else {
             annotated
         }
+    val underlines = remember(annotated) { annotated.subtitleWordUnderlines() }
 
     // Moves the dragged end of the selection to the word under [point], in this line's pixels.
     fun dragTo(point: Offset) = drag.moveTo(point, layout, tokens) { range -> controller.select(owner, range) }
@@ -668,7 +687,10 @@ internal fun SelectableSubtitleText(
     Box(modifier.then(side)) {
         BasicText(
             text = shown,
-            modifier = side.selectableWords(controller, owner, tokens, { layout }, drag, ::dragTo) { currentOnBlankTap() },
+            modifier =
+                side
+                    .selectableWords(controller, owner, tokens, { layout }, drag, ::dragTo) { currentOnBlankTap() }
+                    .subtitleWordUnderlines(underlines) { layout },
             style = style.inLineDirection().centeredIf(centered),
             maxLines = maxLines,
             overflow = overflow,
@@ -680,6 +702,7 @@ internal fun SelectableSubtitleText(
             SelectionHandles(textLayout, start, end, words, drag, ::dragTo)
             // Hidden while a finger drags, as Android hides its text toolbar, so it never covers the words.
             if (!drag.active) {
+                val tap = phraseTap(text, tokens, words, segment, translated, lineLanguage)
                 PhraseActionBar(
                     selection = textLayout.getPathForRange(start, end).getBounds(),
                     phrase = text.substring(start, end),
@@ -696,17 +719,17 @@ internal fun SelectableSubtitleText(
                     onSpeakExample = { text -> controller.actions.pronounceLine(text, translated, lineLanguage) },
                     meaningInSentence =
                         controller.actions.meaningInSentence
-                            ?.let { ask -> { ask(phraseTap(text, tokens, words, segment, translated, lineLanguage)) } },
+                            ?.let { ask -> { ask(tap) } },
                     meaningInSentenceFirst = controller.actions.meaningInSentenceFirst,
                     withDictionary = controller.actions.meaningWithDictionary,
                     onTranslate = {
-                        val tap = phraseTap(text, tokens, words, segment, translated, lineLanguage)
                         controller.clear(owner)
                         onWordClick(tap)
                     },
                     buttons = controller.actions.buttons,
                     onAnkiFromList = controller.actions.ankiPickedFromList,
-                    ankiCard = barAnkiCard(controller.actions, phraseTap(text, tokens, words, segment, translated, lineLanguage)),
+                    ankiCard = barAnkiCard(controller.actions, tap),
+                    practice = controller.actions.practice?.invoke(tap),
                     onPronounce = { spoken?.let { said -> controller.actions.pronounceLine(said, translated, lineLanguage) } },
                     onOpenGoogleTranslate = {
                         controller.actions.openGoogleTranslate(text.substring(start, end))
@@ -996,6 +1019,7 @@ private fun PhraseActionBar(
     buttons: Set<TapBarButton> = TapBarButton.entries.filterTo(LinkedHashSet()) { it.inBarByDefault },
     onAnkiFromList: () -> Boolean = { false },
     ankiCard: ((meaning: String) -> SavedWord)? = null,
+    practice: PracticeActions? = null,
 ) {
     // The third Add to Anki from the ▾ list in a day puts its icon in this bar too, not only the next one.
     var shown by remember(buttons) { mutableStateOf(buttons) }
@@ -1007,6 +1031,7 @@ private fun PhraseActionBar(
     val minTop = WindowInsets.statusBars.getTop(density)
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val practiceBookmark = practiceBookmarkSlot(practice, meaning, meaningInSentenceFirst, withDictionary, scope, colors)
     var copied by remember(phrase) { mutableStateOf(false) }
     val clipLabel = stringResource(R.string.practice_clipboard_label)
     val provider =
@@ -1053,17 +1078,23 @@ private fun PhraseActionBar(
                             onTranslateAgain?.let(::translateAgainAction),
                         ).filterNotNull()
                             .shownIn(shown)
-                    PhraseActionRow(actions, colors.primary, onClose) { picked ->
-                        if (picked.tag == TapBarButton.ANKI.tag && !picked.inBar && onAnkiFromList()) shown = shown + TapBarButton.ANKI
+                    val onPicked: (PhraseAction) -> Unit = { picked ->
+                        // The Youdao bar has no quick icons, so its Anki pick always comes from the ▾ list.
+                        val fromList = quickDictionary != null || !picked.inBar
+                        if (picked.tag == TapBarButton.ANKI.tag && fromList && onAnkiFromList()) shown = shown + TapBarButton.ANKI
                     }
-                    reading?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp).testTag("phrase_reading"),
-                        )
-                    }
+                    PhraseBarHeader(
+                        dictionaryBar = quickDictionary != null,
+                        word = phrase,
+                        reading = reading,
+                        dictionaryIpa = meaning.entry?.ipaUs,
+                        onPronounce = onPronounce,
+                        bookmark = practiceBookmark,
+                        actions = actions,
+                        colors = colors,
+                        onPicked = onPicked,
+                        onClose = onClose,
+                    )
                     // The dictionary block can be tall; it scrolls inside the cap, the buttons above stay put.
                     Column(Modifier.heightIn(max = BAR_DICTIONARY_MAX_HEIGHT).verticalScroll(rememberScrollState())) {
                         if (quickTranslate != null || quickDictionary != null) {
@@ -1082,17 +1113,12 @@ private fun PhraseActionBar(
                     }
                     // After Add to Anki: what stopped a send, when the card's sound comes, Send again.
                     anki?.word?.let { WordCardStatusInBar(anki.send, it) }
-                    val note =
-                        speechMessage
-                            ?: dictionaryNote?.let { stringResource(it) }
-                    note?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                        )
-                    }
+                    PhraseBarNote(
+                        speechMessage = speechMessage,
+                        dictionaryNote = dictionaryNote,
+                        dictionaryBar = quickDictionary != null,
+                        colors = colors,
+                    )
                 }
             }
         }
@@ -1204,6 +1230,240 @@ private fun PhraseActionMenu(
                 )
             }
         }
+    }
+}
+
+/** The bar's note: dictionary hints and real speech problems, but never the preparing note that jumps. */
+@Composable
+private fun PhraseBarNote(
+    speechMessage: String?,
+    @StringRes dictionaryNote: Int?,
+    dictionaryBar: Boolean,
+    colors: ColorScheme,
+) {
+    val preparingPronunciation = stringResource(R.string.practice_preparing_pronunciation)
+    val note =
+        speechMessage?.takeUnless { dictionaryBar && it == preparingPronunciation }
+            ?: dictionaryNote?.let { stringResource(it) }
+    note?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+        )
+    }
+}
+
+/** The bar's top row: the Youdao title on English → Chinese, the action icons elsewhere. */
+@Composable
+private fun PhraseBarHeader(
+    dictionaryBar: Boolean,
+    word: String,
+    reading: String?,
+    dictionaryIpa: String?,
+    onPronounce: () -> Unit,
+    bookmark: (@Composable () -> Unit)?,
+    actions: List<PhraseAction>,
+    colors: ColorScheme,
+    onPicked: (PhraseAction) -> Unit,
+    onClose: () -> Unit,
+) {
+    if (dictionaryBar) {
+        PhraseBarTitle(
+            word = word,
+            reading = reading ?: dictionaryIpa,
+            onPronounce = onPronounce,
+            bookmark = bookmark,
+            actions = actions,
+            colors = colors,
+            onPicked = onPicked,
+            onClose = onClose,
+        )
+    } else {
+        PhraseActionRow(actions, colors.primary, onClose, onPicked)
+        reading?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 2.dp).testTag("phrase_reading"),
+            )
+        }
+    }
+}
+
+/** The English → Chinese bar's top row: the word, its IPA, the speaker and bookmark, ▾ and the close ✕. */
+@Composable
+private fun PhraseBarTitle(
+    word: String,
+    reading: String?,
+    onPronounce: () -> Unit,
+    bookmark: (@Composable () -> Unit)?,
+    actions: List<PhraseAction>,
+    colors: ColorScheme,
+    onPicked: (PhraseAction) -> Unit,
+    onClose: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                word,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).testTag("phrase_word"),
+            )
+            if (reading != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    reading,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("phrase_reading"),
+                )
+            }
+        }
+        IconButton(onClick = onPronounce, modifier = Modifier.testTag("phrase_speaker")) {
+            Icon(
+                Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = stringResource(R.string.practice_pronounce),
+                tint = colors.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        bookmark?.invoke()
+        PhraseActionMenu(actions, onPicked)
+        IconButton(onClick = onClose, modifier = Modifier.testTag("phrase_close")) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = stringResource(R.string.practice_clear_selection),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** The Youdao bar's Practice bookmark slot, or null while the app supplies no save and remove paths. */
+@Composable
+private fun practiceBookmarkSlot(
+    practice: PracticeActions?,
+    meaning: QuickMeaning,
+    contextFirst: Boolean,
+    withDictionary: Boolean,
+    scope: CoroutineScope,
+    colors: ColorScheme,
+): (@Composable () -> Unit)? {
+    if (practice == null) return null
+    return {
+        PracticeBookmark(
+            initial = practice.saved,
+            save = practice.save,
+            remove = practice.remove,
+            meaning = meaning,
+            contextFirst = contextFirst,
+            withDictionary = withDictionary,
+            scope = scope,
+            colors = colors,
+        )
+    }
+}
+
+/**
+ * The Youdao bar's one Practice bookmark after the IPA: the outline saves the word with the bar's
+ * meaning, the filled one asks before removing it (removal also deletes its review history).
+ */
+@Composable
+private fun PracticeBookmark(
+    initial: SavedWord?,
+    save: suspend (String) -> SavedWord?,
+    remove: suspend (SavedWord) -> Unit,
+    meaning: QuickMeaning,
+    contextFirst: Boolean,
+    withDictionary: Boolean,
+    scope: CoroutineScope,
+    colors: ColorScheme,
+) {
+    var card by remember(initial) { mutableStateOf(initial) }
+    var saving by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val saved = card != null
+
+    fun failed() = Toast.makeText(context, R.string.practice_save_failed, Toast.LENGTH_LONG).show()
+
+    IconButton(
+        onClick = {
+            if (saving) return@IconButton
+            val current = card
+            if (current != null) {
+                confirming = true
+            } else {
+                scope.launch {
+                    saving = true
+                    try {
+                        val text = meaning.awaitForCard(contextFirst, withDictionary)
+                        if (text == null) failed() else save(text)?.let { card = it }
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        failed()
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+        },
+        enabled = !saving,
+        modifier = Modifier.testTag("phrase_practice_toggle"),
+    ) {
+        if (saving) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.primary)
+        } else {
+            Icon(
+                if (saved) Icons.Default.BookmarkAdded else Icons.Default.BookmarkAdd,
+                contentDescription =
+                    stringResource(if (saved) R.string.practice_remove_from_practice else R.string.word_card_save_to_practice),
+                tint = if (saved) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+    val shown = card
+    if (confirming && shown != null) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.practice_delete_word_title, shown.word)) },
+            text = { Text(stringResource(R.string.practice_delete_word_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = false
+                        scope.launch {
+                            saving = true
+                            try {
+                                remove(shown)
+                                card = null
+                            } catch (_: Exception) {
+                                failed()
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("confirm_remove_practice"),
+                ) { Text(stringResource(R.string.practice_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.practice_keep)) }
+            },
+        )
     }
 }
 
@@ -1328,6 +1588,7 @@ private fun DictionaryMeaningInBar(
         onSpeakExample = onSpeakExample,
         modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
         compact = true,
+        showIpaPill = false,
     )
     state.inContext?.takeIf { it.isNotBlank() }?.let {
         Text(

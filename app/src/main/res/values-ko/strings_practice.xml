@@ -161,6 +161,7 @@
     <string name="practice_save_notes">메모 저장</string>
     <string name="word_card_save_to_practice">연습에 저장</string>
     <string name="word_card_in_practice">연습에 있음</string>
+    <string name="practice_remove_from_practice">연습에서 삭제</string>
     <string name="word_card_saved_note">저장했어요. 연습 탭에서 언제든 볼 수 있어요.</string>
     <string name="word_card_saved_and_sent">연습에 저장하고 %1$s로 보냈어요.</string>
     <string name="word_card_ask_ai">AI에게 묻기</string>

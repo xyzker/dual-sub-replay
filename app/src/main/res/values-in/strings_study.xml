@@ -18,8 +18,8 @@
     <string name="study_listen_shown_plays">Dengan subtitle</string>
     <string name="study_listen_pause_after_title">Jeda setelah putaran terakhir</string>
     <string name="study_listen_pause_after_description">Berhenti di baris itu sampai Anda menekan putar.</string>
-    <string name="study_overlay_line_buttons_title">Tombol Sebelumnya dan Berikutnya di kotak subtitle</string>
-    <string name="study_overlay_line_buttons_description">⏮ sebelum baris memutar baris sebelumnya; ⏭ sesudahnya memutar baris berikutnya.</string>
+    <string name="study_overlay_line_buttons_title">Tombol Sebelumnya dan Berikutnya di tepi layar</string>
+    <string name="study_overlay_line_buttons_description">⏮ di tepi kiri memutar baris sebelumnya; ⏭ di tepi kanan memutar baris berikutnya. Tombol muncul saat kontrol video terlihat.</string>
     <string name="study_overlay_previous_line">Putar baris sebelumnya</string>
     <string name="study_overlay_next_line">Putar baris berikutnya</string>
     <string name="study_play_mode_dictation">Dikte</string>
@@ -43,7 +43,7 @@
     <string name="study_known_words_title">Kata yang dikenal</string>
     <string name="study_known_words_description">Menunjukkan seberapa banyak isi tiap video yang sudah kamu kenal. Otomatis juga menghitung kata sebagai dikenal setelah kamu melihatnya di cukup banyak baris (tiap baris dihitung sekali per video; kata yang disimpan tidak dihitung). Manual hanya memakai \"Saya tahu kata ini\" di kartu kata.</string>
     <string name="study_mark_new_words_title">Tandai kata baru di subtitle</string>
-    <string name="study_mark_new_words_description">Memberi latar terang pada kata yang belum dikenal dan belum disimpan.</string>
+    <string name="study_mark_new_words_description">Memberi garis bawah berwarna pada kata yang belum dikenal dan belum disimpan.</string>
     <string name="study_known_words_clear">Hapus kata yang dikenal</string>
     <string name="study_known_from_anki">Tambah kata dari Anki</string>
     <string name="study_known_from_anki_title">Kata yang dikenal dari Anki</string>
@@ -198,7 +198,7 @@
     <string name="study_card_front_fill_gap_description">Sisi depan menampilkan kalimat dengan kata yang disembunyikan; sisi belakang menampilkan kata di tempatnya, beserta artinya.</string>
     <string name="study_ignore_word_toggle">Abaikan kata ini</string>
     <string name="study_mark_learning_words_title">Tandai kata tersimpan di subtitle</string>
-    <string name="study_mark_learning_words_description">Memberi sorotan warna hangat pada subtitle untuk kata yang tersimpan di Latihan.</string>
+    <string name="study_mark_learning_words_description">Memberi garis bawah warna hangat pada subtitle untuk kata yang tersimpan di Latihan.</string>
     <string name="study_bottom_touch_lock_title">Kunci sentuh di bawah video</string>
     <string name="study_bottom_touch_lock_description">Memblokir ketukan tidak sengaja pada komentar dan video rekomendasi di bawah pemutar dalam mode potret. Ketuk ✕ pada lencana kunci untuk membuka kapan saja.</string>
     <string name="study_bottom_touch_lock_active">Kunci sentuh</string>

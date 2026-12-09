@@ -18,8 +18,8 @@
     <string name="study_listen_shown_plays">字幕つき</string>
     <string name="study_listen_pause_after_title">最後の再生のあとで一時停止</string>
     <string name="study_listen_pause_after_description">再生を押すまでその行で止まります。</string>
-    <string name="study_overlay_line_buttons_title">字幕ボックスに前へ・次へボタン</string>
-    <string name="study_overlay_line_buttons_description">行の前の ⏮ で前の行、後ろの ⏭ で次の行を再生します。</string>
+    <string name="study_overlay_line_buttons_title">画面の左右にある前へ・次へボタン</string>
+    <string name="study_overlay_line_buttons_description">左端の ⏮ で前の行、右端の ⏭ で次の行を再生します。動画のコントロールが表示されているときだけ出ます。</string>
     <string name="study_overlay_previous_line">前の行を再生</string>
     <string name="study_overlay_next_line">次の行を再生</string>
     <string name="study_play_mode_dictation">ディクテーション</string>
@@ -43,7 +43,7 @@
     <string name="study_known_words_title">既知の単語</string>
     <string name="study_known_words_description">各動画のうち既に知っている割合を表示します。自動では、十分な数の行で見た単語も既知として数えます（1行は動画ごとに1回だけ数え、保存した単語は数えません）。手動では単語カードの「この単語を知っている」だけを使います。</string>
     <string name="study_mark_new_words_title">字幕で新しい単語に印を付ける</string>
-    <string name="study_mark_new_words_description">知らない単語や保存していない単語に薄い背景を付けます。</string>
+    <string name="study_mark_new_words_description">知らない単語や保存していない単語に色付きの下線を付けます。</string>
     <string name="study_known_words_clear">既知の単語を消去</string>
     <string name="study_known_from_anki">Ankiから単語を追加</string>
     <string name="study_known_from_anki_title">Ankiの既知語</string>
@@ -198,7 +198,7 @@
     <string name="study_card_front_fill_gap_description">表面には単語を隠した文を表示し、裏面ではその位置に単語と意味を表示します。</string>
     <string name="study_ignore_word_toggle">この単語を無視</string>
     <string name="study_mark_learning_words_title">保存した単語を字幕で強調表示</string>
-    <string name="study_mark_learning_words_description">練習に保存した単語に字幕で暖色の背景を付けます。</string>
+    <string name="study_mark_learning_words_description">練習に保存した単語に字幕で暖色の下線を付けます。</string>
     <string name="study_bottom_touch_lock_title">動画下のタッチロック</string>
     <string name="study_bottom_touch_lock_description">縦画面でプレーヤー下のコメントやおすすめ動画への誤タップを防ぎます。ロック表示の✕をタップするといつでも解除できます。</string>
     <string name="study_bottom_touch_lock_active">タッチロック</string>

@@ -1,16 +1,34 @@
 package com.kienhoang.dualsubreplay.ui
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import com.kienhoang.dualsubreplay.data.AnalyzedToken
 import com.kienhoang.dualsubreplay.data.ChineseMorphology
 import com.kienhoang.dualsubreplay.data.EnglishMorphology
@@ -138,11 +156,11 @@ internal fun annotatedSubtitleText(
             }
         }
 
-        // Study tools: words that are neither known, ignored nor saved get a light background.
-        addBackgroundRanges(text.length, newWordRanges, newWordColor)
+        // Study tools: words that are neither known, ignored nor saved get a colored underline.
+        addUnderlineRanges(text.length, newWordRanges, newWordColor, NEW_WORD_UNDERLINE_TAG)
 
-        // Saved (learning) words get a distinct warm background when enabled.
-        addBackgroundRanges(text.length, learningWordRanges, learningWordColor)
+        // Saved (learning) words get a distinct warm underline.
+        addUnderlineRanges(text.length, learningWordRanges, learningWordColor, LEARNING_WORD_UNDERLINE_TAG)
 
         // Active spoken-word karaoke highlight
         if (activeSpan != null) {
@@ -170,16 +188,124 @@ internal fun annotatedSubtitleText(
     }
 }
 
-private fun AnnotatedString.Builder.addBackgroundRanges(
+private fun AnnotatedString.Builder.addUnderlineRanges(
     textLength: Int,
     ranges: List<IntRange>,
     color: Color,
+    tag: String,
 ) {
     ranges.forEach { range ->
         if (range.first >= 0 && range.last < textLength && range.first <= range.last) {
-            addStyle(SpanStyle(background = color), range.first, range.last + 1)
+            addStringAnnotation(tag, color.toArgb().toString(), range.first, range.last + 1)
         }
     }
+}
+
+internal data class SubtitleWordUnderline(
+    val start: Int,
+    val end: Int,
+    val color: Color,
+)
+
+internal const val NEW_WORD_UNDERLINE_TAG = "new_word_underline"
+internal const val LEARNING_WORD_UNDERLINE_TAG = "learning_word_underline"
+
+private val UNDERLINE_TAGS = listOf(NEW_WORD_UNDERLINE_TAG, LEARNING_WORD_UNDERLINE_TAG)
+
+/** Colored underlines carried by an annotated subtitle line, in text order. */
+internal fun AnnotatedString.subtitleWordUnderlines(): List<SubtitleWordUnderline> =
+    UNDERLINE_TAGS
+        .flatMap { tag ->
+            getStringAnnotations(tag, 0, length).mapNotNull { range ->
+                range.item.toIntOrNull()?.let { SubtitleWordUnderline(range.start, range.end, Color(it)) }
+            }
+        }.sortedBy { it.start }
+
+/** Adds the colored underlines of a subtitle line to a text node's drawing. */
+internal fun Modifier.subtitleWordUnderlines(
+    underlines: List<SubtitleWordUnderline>,
+    layout: () -> TextLayoutResult?,
+): Modifier =
+    if (underlines.isEmpty()) {
+        this
+    } else {
+        drawWithContent {
+            drawContent()
+            layout()?.let { drawSubtitleWordUnderlines(it, underlines) }
+        }
+    }
+
+/** Draws one colored underline under each line of a marked word, never a diagonal across lines. */
+internal fun DrawScope.drawSubtitleWordUnderlines(
+    layout: TextLayoutResult,
+    underlines: List<SubtitleWordUnderline>,
+) {
+    val thickness = 1.5.dp.toPx()
+    underlines.forEach { underline ->
+        val start = underline.start.coerceIn(0, layout.layoutInput.text.length)
+        val end = underline.end.coerceIn(start, layout.layoutInput.text.length)
+        if (start >= end) return@forEach
+        var line = -1
+        var left = 0f
+        var right = 0f
+
+        fun flush() {
+            if (line >= 0 && left < right) {
+                val y = layout.getLineBaseline(line) + 1.5.dp.toPx()
+                drawLine(
+                    color = underline.color,
+                    start = Offset(left, y),
+                    end = Offset(right, y),
+                    strokeWidth = thickness,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        for (offset in start until end) {
+            val lineIndex = layout.getLineForOffset(offset)
+            if (lineIndex != line) {
+                flush()
+                line = lineIndex
+                left = Float.POSITIVE_INFINITY
+                right = Float.NEGATIVE_INFINITY
+            }
+            val box = layout.getBoundingBox(offset)
+            left = minOf(left, box.left)
+            right = maxOf(right, box.right)
+        }
+        flush()
+    }
+}
+
+/** A subtitle text that draws its new-word and saved-word underlines under the glyphs. */
+@Composable
+internal fun SubtitleLineText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    textAlign: TextAlign? = null,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    val underlines = remember(text) { text.subtitleWordUnderlines() }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text = text,
+        modifier = modifier.subtitleWordUnderlines(underlines) { layout },
+        style = style,
+        textAlign = textAlign,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        fontWeight = fontWeight,
+        color = color,
+        maxLines = maxLines,
+        overflow = overflow,
+        onTextLayout = { layout = it },
+    )
 }
 
 /**
@@ -277,7 +403,7 @@ internal fun rememberAnnotatedSubtitleText(
                 wordMarkTokens.filter(learningWordStudy::isLearning).map { it.startIndex until it.endIndex }
             }
         }
-    val learningColor = learningWordTint(MaterialTheme.colorScheme.tertiary)
+    val learningColor = learningWordUnderlineColor(MaterialTheme.colorScheme.tertiary)
     val hiddenParts = hiddenWordTypes()
     return remember(
         text,
@@ -304,7 +430,7 @@ internal fun rememberAnnotatedSubtitleText(
             tokens,
             spans,
             newWordRanges,
-            newWordTint(highlightColor),
+            newWordUnderlineColor(highlightColor),
             learningWordRanges,
             learningColor,
             hiddenParts,

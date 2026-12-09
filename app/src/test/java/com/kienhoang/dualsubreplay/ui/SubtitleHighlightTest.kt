@@ -354,9 +354,9 @@ class SubtitleWordHighlightTest {
     }
 
     @Test
-    fun newAndLearningWordRangesUseDistinctBackgroundColors() {
-        val newColor = newWordTint(Color.Cyan)
-        val learningColor = learningWordTint(Color.Yellow)
+    fun newAndLearningWordRangesUseDistinctUnderlinesInsteadOfBackgrounds() {
+        val newColor = newWordUnderlineColor(Color.Cyan)
+        val learningColor = learningWordUnderlineColor(Color.Yellow)
         val annotated =
             annotatedSubtitleText(
                 text = "I need coffee",
@@ -370,9 +370,14 @@ class SubtitleWordHighlightTest {
                 learningWordRanges = listOf(2..5),
                 learningWordColor = learningColor,
             )
-        val newSpan = annotated.spanStyles.first { it.start == 7 && it.end == 13 }
-        val learningSpan = annotated.spanStyles.first { it.start == 2 && it.end == 6 }
-        assertEquals(newColor, newSpan.item.background)
-        assertEquals(learningColor, learningSpan.item.background)
+        val underlines = annotated.subtitleWordUnderlines()
+        assertEquals(2, underlines.size)
+        assertEquals(2, underlines[0].start)
+        assertEquals(6, underlines[0].end)
+        assertEquals(learningColor, underlines[0].color)
+        assertEquals(7, underlines[1].start)
+        assertEquals(13, underlines[1].end)
+        assertEquals(newColor, underlines[1].color)
+        assertTrue("Word marks must not paint a background", annotated.spanStyles.none { it.item.background != Color.Unspecified })
     }
 }

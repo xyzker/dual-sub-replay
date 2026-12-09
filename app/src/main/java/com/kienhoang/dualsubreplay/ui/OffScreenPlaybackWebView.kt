@@ -2,6 +2,7 @@ package com.kienhoang.dualsubreplay.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -21,6 +22,12 @@ internal class OffScreenPlaybackWebView(
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(windowVisibilityForPage(visibility, keepPlaying()))
     }
+
+    // The WebView provider can skip View's OnTouchListener and intercept, so record every touch here.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) recordPageTouch()
+        return super.dispatchTouchEvent(event)
+    }
 }
 
 /**
@@ -36,6 +43,11 @@ internal class OffScreenPlaybackFrame(
 ) : FrameLayout(context) {
     override fun dispatchWindowVisibilityChanged(visibility: Int) {
         super.dispatchWindowVisibilityChanged(windowVisibilityForPage(visibility, keepPlaying()))
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) recordPageTouch()
+        return super.dispatchTouchEvent(event)
     }
 }
 

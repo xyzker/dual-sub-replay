@@ -161,6 +161,7 @@
     <string name="practice_save_notes">保存笔记</string>
     <string name="word_card_save_to_practice">保存到练习</string>
     <string name="word_card_in_practice">已在练习中</string>
+    <string name="practice_remove_from_practice">从练习中移除</string>
     <string name="word_card_saved_note">已保存。随时可在“练习”标签中找到。</string>
     <string name="word_card_saved_and_sent">已保存到练习并发送到 %1$s。</string>
     <string name="word_card_ask_ai">问 AI</string>

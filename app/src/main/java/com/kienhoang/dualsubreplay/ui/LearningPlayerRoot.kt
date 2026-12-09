@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -117,21 +118,19 @@ internal const val FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION = 0.80f
 
 /** The box on the video outside fullscreen also fits its text, up to the width it always had. */
 internal const val OVERLAY_MAX_WIDTH_FRACTION = 0.90f
-private const val OVERLAY_LINE_BUTTON_DP = 44
 internal const val OVERLAY_MAX_WIDTH_DP = 720
 private const val OVERLAY_ACTION_BUTTON_DP = 48
+private const val OVERLAY_EDGE_BUTTON_DP = 52
 
 /** Widest the fullscreen box's lines may be, leaving room for its padding and any shown buttons. */
 internal fun fullscreenOverlayTextMaxWidthDp(
     screenWidthDp: Int,
     actionsVisible: Boolean,
-    lineButtonsVisible: Boolean = false,
     widthFraction: Float = FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION,
 ): Int {
     val box = (screenWidthDp * widthFraction).roundToInt().coerceAtMost(OVERLAY_MAX_WIDTH_DP)
     val actions = if (actionsVisible) 2 * OVERLAY_ACTION_BUTTON_DP - 12 else 0
-    val lineButtons = if (lineButtonsVisible) 2 * OVERLAY_LINE_BUTTON_DP else 0
-    return (box - 28 - actions - lineButtons).coerceAtLeast(80)
+    return (box - 28 - actions).coerceAtLeast(80)
 }
 
 /** A YouTube Shorts page (youtube.com/shorts/ID), where the tall video fills the screen. */
@@ -184,11 +183,36 @@ internal fun fullscreenOverlayVerticalPosition(
     }
 }
 
-/** 0 = higher, 1 = lower. */
-internal fun overlayBottomPaddingDp(position: Float): Int {
-    val normalized = normalizeOverlayVerticalPosition(position)
-    return (180f - normalized * 160f).roundToInt()
-}
+/** Bottom margin the landscape overlay keeps when it is parked at the lower end. */
+private const val LANDSCAPE_OVERLAY_EDGE_MARGIN_DP = 24
+
+/** How far the landscape overlay can travel from the top edge to its lowest position. */
+internal fun landscapeOverlayDragTravelDp(
+    screenHeightDp: Int,
+    fontScale: Float = 1f,
+): Int =
+    (screenHeightDp - fullscreenOverlayEstimatedHeightDp(fontScale) - LANDSCAPE_OVERLAY_EDGE_MARGIN_DP)
+        .coerceAtLeast(60)
+
+/** 0 = the screen's top edge, 1 = the lowest landscape position. */
+internal fun landscapeOverlayTopPaddingDp(
+    position: Float,
+    screenHeightDp: Int,
+    fontScale: Float = 1f,
+): Int =
+    (landscapeOverlayDragTravelDp(screenHeightDp, fontScale) * normalizeOverlayVerticalPosition(position))
+        .roundToInt()
+
+/** The drag distance that moves the portrait box from its top to its lowest position. */
+internal fun portraitOverlayDragTravelDp(
+    screenWidthDp: Int,
+    screenHeightDp: Int,
+    lockToVideo: Boolean,
+): Int =
+    (
+        portraitLearningOverlayTopPaddingDp(screenWidthDp, 1f, screenHeightDp, lockToVideo) -
+            portraitLearningOverlayTopPaddingDp(screenWidthDp, 0f, screenHeightDp, lockToVideo)
+    ).coerceAtLeast(1)
 
 internal fun overlayPositionAfterDrag(
     currentPosition: Float,
@@ -221,10 +245,10 @@ internal fun overlayHorizontalShiftPx(
 }
 
 /**
- * Fullscreen lets the box travel across the entire screen height (issue #26),
- * so position 0 parks it at the very top instead of the fixed landscape range.
+ * Fullscreen lets the box travel across the entire screen height (issue #26). Top alignment
+ * parks position 0 exactly at the top edge instead of leaving the estimated-height gap.
  */
-internal fun fullscreenOverlayBottomPaddingDp(
+internal fun fullscreenOverlayTopPaddingDp(
     position: Float,
     screenHeightDp: Int,
     controlsLiftDp: Int = 0,
@@ -232,7 +256,7 @@ internal fun fullscreenOverlayBottomPaddingDp(
 ): Int {
     val usable = fullscreenOverlayDragTravelDp(screenHeightDp, fontScale)
     val normalized = normalizeOverlayVerticalPosition(position)
-    return ((usable * (1f - normalized)) - controlsLiftDp)
+    return (usable * normalized - controlsLiftDp)
         .roundToInt()
         .coerceIn(0, usable)
 }
@@ -246,19 +270,16 @@ internal fun fullscreenOverlayDragTravelDp(
     fontScale: Float = 1f,
 ): Int = (screenHeightDp.coerceAtLeast(240) - fullscreenOverlayEstimatedHeightDp(fontScale)).coerceAtLeast(60)
 
-internal fun fullscreenOverlayBottomPaddingWithControlsDp(
-    position: Float,
-    screenHeightDp: Int,
-    controlsLiftDp: Int,
-    fontScale: Float = 1f,
-): Int =
-    (fullscreenOverlayBottomPaddingDp(position, screenHeightDp, fontScale = fontScale) + controlsLiftDp)
-        .coerceIn(0, fullscreenOverlayDragTravelDp(screenHeightDp, fontScale))
-
 internal fun playerControlsAvoidanceLiftDp(
     enabled: Boolean,
     controlsVisible: Boolean,
 ): Int = if (enabled && controlsVisible) PLAYER_CONTROLS_AVOIDANCE_LIFT_DP else 0
+
+/** The edge ⏮ / ⏭ only show with a line and after a touch or while the player's controls do. */
+internal fun overlayLineButtonsVisible(
+    hasLineButtons: Boolean,
+    playerControlsVisible: Boolean,
+): Boolean = hasLineButtons && playerControlsVisible
 
 internal fun shouldUseAutomaticLandscapeOverlay(
     mode: PlayerExperienceMode,
@@ -277,7 +298,9 @@ internal fun portraitLearningOverlayTopPaddingDp(
 ): Int {
     val width = screenWidthDp.coerceAtLeast(0).toFloat()
     val estimatedVideoBottom = 56f + width * 9f / 16f
-    val minimumTop = 84f
+    // Unlocked, the box may reach the screen's top edge (owner request 2026-12-09);
+    // locked to the video it keeps its old minimum.
+    val minimumTop = if (lockToVideo) 84f else 0f
     val normalized = normalizeOverlayVerticalPosition(position)
     return if (lockToVideo || screenHeightDp <= 0) {
         val maximumTop = (estimatedVideoBottom - 80f).coerceAtLeast(minimumTop)
@@ -298,6 +321,15 @@ internal fun portraitLearningOverlayTopPaddingDp(
 fun LearningPlayerRoot(viewModel: AppViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val youtubeControlsVisible by youtubePlayerControlsVisible.collectAsStateWithLifecycle()
+    val pageTouchAt by youtubePageTouchAt.collectAsStateWithLifecycle()
+    // The edge line buttons appear after a touch on the page and stay long enough to be tapped.
+    var lineButtonsVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(pageTouchAt) {
+        if (pageTouchAt <= 0L) return@LaunchedEffect
+        lineButtonsVisible = true
+        delay(3_000)
+        lineButtonsVisible = false
+    }
     val youtubeDialogVisible by youtubeNativeDialogVisible.collectAsStateWithLifecycle()
     val youtubeFullscreen by youtubeFullscreenActive.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -599,15 +631,14 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             enabled = autoAvoidPlayerControls,
             controlsVisible = youtubeControlsVisible,
         )
-    val bottomPadding = (overlayBottomPaddingDp(overlayVerticalPosition) + controlsLiftDp).dp
     val fullscreenVerticalPosition =
         fullscreenOverlayVerticalPosition(
             position = overlayVerticalPosition,
             orientation = configuration.orientation,
         )
-    // Fullscreen landscape defaults close to the top and still keeps the whole box on-screen.
-    val fullscreenBottomPadding =
-        fullscreenOverlayBottomPaddingWithControlsDp(
+    // Fullscreen landscape defaults close to the top and position 0 reaches the exact top edge.
+    val fullscreenTopPadding =
+        fullscreenOverlayTopPaddingDp(
             position = fullscreenVerticalPosition,
             screenHeightDp = configuration.screenHeightDp,
             controlsLiftDp = controlsLiftDp,
@@ -648,16 +679,22 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     onWordClick = viewModel::selectLearningWord,
                     modifier =
                         Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = 20.dp, end = 20.dp, bottom = fullscreenBottomPadding),
+                            .align(Alignment.TopCenter)
+                            .padding(start = 20.dp, end = 20.dp, top = fullscreenTopPadding),
                     onPositionChange = ::updateOverlayPosition,
                     onHorizontalPositionChange = ::updateOverlayHorizontalPosition,
                     onPositionChangeFinished = ::commitOverlayPosition,
                     onRetryTranscript = overlayButton,
-                    lineButtons = overlayLineButtons,
                     onSettings = ::requestSubtitleSettings,
+                    onInteraction = ::recordPageTouch,
                     onClose = viewModel::closeSubtitles,
                 )
+                if (overlayLineButtonsVisible(overlayContent.hasLineButtons(), youtubeControlsVisible || lineButtonsVisible)) {
+                    OverlayLineButtonsLayer(
+                        lineButtons = overlayLineButtons,
+                        backgroundColor = subtitleBoxBackgroundColor,
+                    )
+                }
             }
         }
     }
@@ -718,9 +755,19 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                             if (
                                 configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                             ) {
+                                val baseTop =
+                                    landscapeOverlayTopPaddingDp(
+                                        position = overlayVerticalPosition,
+                                        screenHeightDp = configuration.screenHeightDp,
+                                        fontScale = state.fontScale,
+                                    )
                                 Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(start = 18.dp, end = 18.dp, bottom = bottomPadding)
+                                    .align(Alignment.TopCenter)
+                                    .padding(
+                                        start = 18.dp,
+                                        end = 18.dp,
+                                        top = (baseTop - controlsLiftDp).coerceAtLeast(0).dp,
+                                    )
                             } else {
                                 val baseTop =
                                     portraitLearningOverlayTopPaddingDp(
@@ -734,7 +781,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                                     .padding(
                                         start = 18.dp,
                                         end = 18.dp,
-                                        top = (baseTop - controlsLiftDp).coerceAtLeast(72).dp,
+                                        top = (baseTop - controlsLiftDp).coerceAtLeast(if (state.lockOverlayToVideo) 72 else 0).dp,
                                     )
                             }
                         LearningSubtitleOverlay(
@@ -761,11 +808,17 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                             onHorizontalPositionChange = ::updateOverlayHorizontalPosition,
                             onPositionChangeFinished = ::commitOverlayPosition,
                             onRetryTranscript = overlayButton,
-                            lineButtons = overlayLineButtons,
                             onSettings = ::requestSubtitleSettings,
+                            onInteraction = ::recordPageTouch,
                             // X only hides the box until the bubble is tapped, like in fullscreen (owner, 2026-12-05).
                             onClose = viewModel::closeSubtitles,
                         )
+                        if (overlayLineButtonsVisible(content.hasLineButtons(), youtubeControlsVisible || lineButtonsVisible)) {
+                            OverlayLineButtonsLayer(
+                                lineButtons = overlayLineButtons,
+                                backgroundColor = subtitleBoxBackgroundColor,
+                            )
+                        }
                     }
                 }
             }
@@ -823,7 +876,7 @@ internal fun LearningSubtitleOverlay(
     onPositionChangeFinished: () -> Unit = {},
     onSettings: () -> Unit,
     onRetryTranscript: (() -> Unit)? = null,
-    lineButtons: OverlayLineButtons? = null,
+    onInteraction: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     if (content.isEmpty() && content.thirdText == null) {
@@ -838,10 +891,14 @@ internal fun LearningSubtitleOverlay(
         with(density) {
             if (isFullscreen) {
                 fullscreenOverlayDragTravelDp(configuration.screenHeightDp, fontScale).dp.toPx()
-            } else if (lockToVideo) {
-                (configuration.screenHeightDp.dp * 0.45f).toPx()
+            } else if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                landscapeOverlayDragTravelDp(configuration.screenHeightDp, fontScale).dp.toPx()
             } else {
-                (configuration.screenHeightDp.dp * 0.80f).toPx()
+                portraitOverlayDragTravelDp(
+                    screenWidthDp = configuration.screenWidthDp,
+                    screenHeightDp = configuration.screenHeightDp,
+                    lockToVideo = lockToVideo,
+                ).dp.toPx()
             }
         }.coerceAtLeast(1f)
     val currentPosition by rememberUpdatedState(position)
@@ -885,6 +942,7 @@ internal fun LearningSubtitleOverlay(
                 .pointerInput(movableEnabled) {
                     if (!movableEnabled) return@pointerInput
                     detectDragGestures(
+                        onDragStart = { onInteraction() },
                         onDragEnd = { currentOnPositionChangeFinished() },
                         onDragCancel = { currentOnPositionChangeFinished() },
                     ) { change, dragAmount ->
@@ -902,7 +960,10 @@ internal fun LearningSubtitleOverlay(
                             )
                         }
                     }
-                }.clickable { overlayActionsVisible = !overlayActionsVisible },
+                }.clickable {
+                    onInteraction()
+                    overlayActionsVisible = !overlayActionsVisible
+                },
         shape = RoundedCornerShape(10.dp),
         color = backgroundColor,
         contentColor = Color(0xFFF3FAFA),
@@ -920,14 +981,6 @@ internal fun LearningSubtitleOverlay(
                     ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (lineButtons != null && content.hasLineButtons()) {
-                OverlayLineButton(
-                    Icons.Default.SkipPrevious,
-                    R.string.study_overlay_previous_line,
-                    "overlay_previous_line",
-                    lineButtons.onPrevious,
-                )
-            }
             // Fullscreen or not, the box is as wide as its line and the words sit in the middle, like YouTube's captions.
             Column(
                 modifier =
@@ -936,7 +989,6 @@ internal fun LearningSubtitleOverlay(
                             fullscreenOverlayTextMaxWidthDp(
                                 screenWidthDp = configuration.screenWidthDp,
                                 actionsVisible = overlayActionsVisible,
-                                lineButtonsVisible = lineButtons != null && content.hasLineButtons(),
                                 widthFraction = if (isFullscreen) FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION else OVERLAY_MAX_WIDTH_FRACTION,
                             ).dp,
                     ),
@@ -973,13 +1025,19 @@ internal fun LearningSubtitleOverlay(
                                     segment = content.segment,
                                     translated = false,
                                     highlightColor = highlightColor,
-                                    onWordClick = onWordClick,
-                                    onBlankTap = { overlayActionsVisible = !overlayActionsVisible },
+                                    onWordClick = {
+                                        onInteraction()
+                                        onWordClick(it)
+                                    },
+                                    onBlankTap = {
+                                        onInteraction()
+                                        overlayActionsVisible = !overlayActionsVisible
+                                    },
                                     overflow = TextOverflow.Ellipsis,
                                     centered = true,
                                 )
                             } else {
-                                Text(
+                                SubtitleLineText(
                                     text = annotated,
                                     style = LocalTextStyle.current.inLineDirection(),
                                     textAlign = TextAlign.Center,
@@ -1032,14 +1090,20 @@ internal fun LearningSubtitleOverlay(
                                     segment = content.segment,
                                     translated = true,
                                     highlightColor = highlightColor,
-                                    onWordClick = onWordClick,
-                                    onBlankTap = { overlayActionsVisible = !overlayActionsVisible },
+                                    onWordClick = {
+                                        onInteraction()
+                                        onWordClick(it)
+                                    },
+                                    onBlankTap = {
+                                        onInteraction()
+                                        overlayActionsVisible = !overlayActionsVisible
+                                    },
                                     alignedOriginalTokens = origTokens,
                                     overflow = TextOverflow.Ellipsis,
                                     centered = true,
                                 )
                             } else {
-                                Text(
+                                SubtitleLineText(
                                     text = annotated,
                                     style = LocalTextStyle.current.inLineDirection(),
                                     textAlign = TextAlign.Center,
@@ -1063,14 +1127,6 @@ internal fun LearningSubtitleOverlay(
                 }
                 OverlayStatusAndButton(content, onRetryTranscript)
             }
-            if (lineButtons != null && content.hasLineButtons()) {
-                OverlayLineButton(
-                    Icons.Default.SkipNext,
-                    R.string.study_overlay_next_line,
-                    "overlay_next_line",
-                    lineButtons.onNext,
-                )
-            }
             if (overlayActionsVisible) {
                 IconButton(onClick = onSettings) {
                     Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.player_dual_subtitle_settings))
@@ -1083,22 +1139,65 @@ internal fun LearningSubtitleOverlay(
     }
 }
 
-/** Study tools → Previous and Next buttons on the subtitle box: what ⏮ and ⏭ do. */
+/** Study tools → Previous and Next buttons: what ⏮ and ⏭ do. */
 internal class OverlayLineButtons(
     val onPrevious: () -> Unit,
     val onNext: () -> Unit,
 )
 
-/** ⏮ or ⏭ beside the line in the box on the video, big enough to hit while the video plays. */
+/**
+ * ⏮ and ⏭ at the middle of the screen's left and right edges (owner request 2026-12-09), so
+ * they stay in place while the subtitle box moves and the box keeps its full text width.
+ */
 @Composable
-private fun OverlayLineButton(
+internal fun OverlayLineButtonsLayer(
+    lineButtons: OverlayLineButtons?,
+    backgroundColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (lineButtons == null) return
+    Box(modifier.fillMaxSize()) {
+        OverlayEdgeLineButton(
+            icon = Icons.Default.SkipPrevious,
+            description = R.string.study_overlay_previous_line,
+            tag = "overlay_previous_line",
+            onClick = lineButtons.onPrevious,
+            backgroundColor = backgroundColor,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
+        )
+        OverlayEdgeLineButton(
+            icon = Icons.Default.SkipNext,
+            description = R.string.study_overlay_next_line,
+            tag = "overlay_next_line",
+            onClick = lineButtons.onNext,
+            backgroundColor = backgroundColor,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+        )
+    }
+}
+
+/** One circular ⏮ or ⏭ on a screen edge, big enough to hit while the video plays. */
+@Composable
+private fun OverlayEdgeLineButton(
     icon: ImageVector,
     @StringRes description: Int,
     tag: String,
     onClick: () -> Unit,
+    backgroundColor: Color,
+    modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(OVERLAY_LINE_BUTTON_DP.dp).testTag(tag)) {
-        Icon(icon, contentDescription = stringResource(description), modifier = Modifier.size(30.dp))
+    Surface(
+        onClick = onClick,
+        modifier = modifier.size(OVERLAY_EDGE_BUTTON_DP.dp).testTag(tag),
+        shape = CircleShape,
+        color = backgroundColor.copy(alpha = 0.92f),
+        contentColor = Color(0xFFF3FAFA),
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = stringResource(description), modifier = Modifier.size(30.dp))
+        }
     }
 }
 

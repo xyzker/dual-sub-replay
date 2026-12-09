@@ -161,6 +161,7 @@
     <string name="practice_save_notes">メモを保存</string>
     <string name="word_card_save_to_practice">練習に保存</string>
     <string name="word_card_in_practice">練習に保存済み</string>
+    <string name="practice_remove_from_practice">練習から削除</string>
     <string name="word_card_saved_note">保存しました。練習タブでいつでも見られます。</string>
     <string name="word_card_saved_and_sent">練習に保存して %1$s に送りました。</string>
     <string name="word_card_ask_ai">AIに聞く</string>

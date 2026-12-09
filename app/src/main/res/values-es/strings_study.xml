@@ -18,8 +18,8 @@
     <string name="study_listen_shown_plays">Con subtítulos</string>
     <string name="study_listen_pause_after_title">Pausar tras la última vez</string>
     <string name="study_listen_pause_after_description">Se queda en la línea hasta que pulses reproducir.</string>
-    <string name="study_overlay_line_buttons_title">Botones Anterior y Siguiente en el cuadro de subtítulos</string>
-    <string name="study_overlay_line_buttons_description">⏮ antes de la línea reproduce la anterior; ⏭ después reproduce la siguiente.</string>
+    <string name="study_overlay_line_buttons_title">Botones Anterior y Siguiente en los bordes de la pantalla</string>
+    <string name="study_overlay_line_buttons_description">⏮ en el borde izquierdo reproduce la línea anterior; ⏭ en el derecho, la siguiente. Aparecen cuando se ven los controles del video.</string>
     <string name="study_overlay_previous_line">Reproducir la línea anterior</string>
     <string name="study_overlay_next_line">Reproducir la línea siguiente</string>
     <string name="study_play_mode_dictation">Dictado</string>
@@ -43,7 +43,7 @@
     <string name="study_known_words_title">Palabras conocidas</string>
     <string name="study_known_words_description">Muestra cuánto de cada video ya conoces. Automático también cuenta una palabra como conocida cuando la has visto en suficientes líneas (cada línea cuenta una vez por video; las palabras guardadas no cuentan). Manual usa solo \"Conozco esta palabra\" en la tarjeta de palabra.</string>
     <string name="study_mark_new_words_title">Marcar palabras nuevas en los subtítulos</string>
-    <string name="study_mark_new_words_description">Da un fondo claro a las palabras que no conoces ni has guardado.</string>
+    <string name="study_mark_new_words_description">Subraya con color las palabras que no conoces ni has guardado.</string>
     <string name="study_known_words_clear">Borrar palabras conocidas</string>
     <string name="study_known_from_anki">Añadir palabras desde Anki</string>
     <string name="study_known_from_anki_title">Palabras conocidas desde Anki</string>
@@ -210,7 +210,7 @@
     <string name="study_card_front_fill_gap_description">El anverso muestra la frase con la palabra oculta; el reverso muestra la palabra en su lugar, con su significado.</string>
     <string name="study_ignore_word_toggle">Ignorar esta palabra</string>
     <string name="study_mark_learning_words_title">Marcar palabras guardadas en los subtítulos</string>
-    <string name="study_mark_learning_words_description">Resalta con un fondo cálido en los subtítulos las palabras guardadas en Práctica.</string>
+    <string name="study_mark_learning_words_description">Subraya con un color cálido en los subtítulos las palabras guardadas en Práctica.</string>
     <string name="study_bottom_touch_lock_title">Bloqueo táctil debajo del video</string>
     <string name="study_bottom_touch_lock_description">Bloquea toques accidentales en comentarios y videos recomendados debajo del reproductor en vertical. Toca ✕ en la etiqueta de bloqueo para desbloquear en cualquier momento.</string>
     <string name="study_bottom_touch_lock_active">Bloqueo táctil</string>

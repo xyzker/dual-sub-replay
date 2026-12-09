@@ -181,6 +181,7 @@
     <string name="practice_save_notes">Salvar notas</string>
     <string name="word_card_save_to_practice">Salvar em Praticar</string>
     <string name="word_card_in_practice">Em Praticar</string>
+    <string name="practice_remove_from_practice">Remover de Praticar</string>
     <string name="word_card_saved_note">Salva. Encontre-a quando quiser na aba Praticar.</string>
     <string name="word_card_saved_and_sent">Salva em Praticar e enviada para o %1$s.</string>
     <string name="word_card_ask_ai">Perguntar à IA</string>

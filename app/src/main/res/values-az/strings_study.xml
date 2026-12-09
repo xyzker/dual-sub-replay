@@ -17,8 +17,8 @@
     <string name="study_listen_shown_plays">Altyazı ilə</string>
     <string name="study_listen_pause_after_title">Son oxunuşdan sonra dayandır</string>
     <string name="study_listen_pause_after_description">Siz oynat düyməsinə basana qədər sətirdə dayanır.</string>
-    <string name="study_overlay_line_buttons_title">Altyazı qutusunda Əvvəlki və Növbəti düymələri</string>
-    <string name="study_overlay_line_buttons_description">Sətirdən əvvəlki ⏮ əvvəlki sətri oxudur; sonrakı ⏭ növbəti sətri oxudur.</string>
+    <string name="study_overlay_line_buttons_title">Ekranın kənarlarında Əvvəlki və Növbəti düymələri</string>
+    <string name="study_overlay_line_buttons_description">Sol kənardakı ⏮ əvvəlki sətri, sağ kənardakı ⏭ növbəti sətri oxudur. Video idarəetmələri görünəndə göstərilir.</string>
     <string name="study_overlay_previous_line">Əvvəlki sətri oxut</string>
     <string name="study_overlay_next_line">Növbəti sətri oxut</string>
     <string name="study_play_mode_dictation">Diktə</string>
@@ -42,7 +42,7 @@
     <string name="study_known_words_title">Bildiyim sözlər</string>
     <string name="study_known_words_description">Hər videonun nə qədərini artıq bildiyinizi göstərir. Avtomatik rejim sözü kifayət qədər sətirdə gördükdən sonra onu da bilinən sayır (hər sətir hər videoda bir dəfə sayılır; saxlanmış sözlər sayılmır). Əl ilə rejim yalnız söz kartındakı “Bu sözü bilirəm” seçimindən istifadə edir.</string>
     <string name="study_mark_new_words_title">Altyazılarda yeni sözləri işarələ</string>
-    <string name="study_mark_new_words_description">Nə bilinən, nə də saxlanmış olan sözlərə açıq fon verir.</string>
+    <string name="study_mark_new_words_description">Nə bilinən, nə də saxlanmış olan sözlərin altını rəngli xətlə çəkir.</string>
     <string name="study_known_words_clear">Bildiyim sözləri təmizlə</string>
     <string name="study_known_from_anki">Anki-dən söz əlavə et</string>
     <string name="study_known_from_anki_title">Anki-dən bilinən sözlər</string>
@@ -203,7 +203,7 @@
     <string name="study_card_front_fill_gap_description">Üzdə söz gizlədilmiş cümlə görünür; arxada söz öz yerində, mənası ilə birlikdə görünür.</string>
     <string name="study_ignore_word_toggle">Bu sözü məhəl qoyma</string>
     <string name="study_mark_learning_words_title">Yadda saxlanılmış sözləri altyazılarda işarələ</string>
-    <string name="study_mark_learning_words_description">Məşq siyahısında saxlanılmış sözlərə altyazılarda isti rəngli fon verir.</string>
+    <string name="study_mark_learning_words_description">Məşq siyahısında saxlanılmış sözlərin altyazılarda isti rəngli altını çəkir.</string>
     <string name="study_bottom_touch_lock_title">Videonun altında toxunuş kilidi</string>
     <string name="study_bottom_touch_lock_description">Şaquli rejimdə pleyerin altındakı şərhlərə və tövsiyə olunan videolara təsadüfi toxunuşları bloklayır. İstənilən vaxt kilidi açmaq üçün nişandakı ✕ düyməsinə toxunun.</string>
     <string name="study_bottom_touch_lock_active">Toxunuş kilidi</string>

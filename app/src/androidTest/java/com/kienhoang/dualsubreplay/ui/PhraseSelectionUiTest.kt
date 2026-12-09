@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.data.AnkiConnectNotes
 import com.kienhoang.dualsubreplay.data.AnkiDroidNotes
 import com.kienhoang.dualsubreplay.data.EnglishIpa
@@ -63,15 +64,20 @@ class PhraseSelectionUiTest {
 
     private val ankiCards = mutableListOf<Pair<WordTap, String>>()
 
+    private val practiceSaves = mutableListOf<Pair<WordTap, String>>()
+    private val practiceRemoved = mutableListOf<SavedWord>()
+
     private fun showCard(
         inSentence: String? = null,
         inSentenceFirst: Boolean = true,
         readingInBar: Boolean = false,
         buttons: Set<TapBarButton> = TapBarButton.entries.filterTo(LinkedHashSet()) { it.inBarByDefault },
         anki: Boolean = false,
+        practice: Boolean = false,
         ankiPickedFromList: () -> Boolean = { false },
         translateAgain: ((SubtitleSegment) -> Unit)? = null,
         dictionary: (suspend () -> DictionaryEntry?)? = null,
+        speechMessage: String? = null,
     ) {
         val controller = PhraseSelectionController()
         controller.actions =
@@ -93,9 +99,38 @@ class PhraseSelectionUiTest {
                     },
                 meaningInSentenceFirst = inSentenceFirst,
                 readingInBar = readingInBar,
+                speechMessage = { speechMessage },
                 buttons = buttons,
                 ankiPickedFromList = ankiPickedFromList,
                 translateAgain = translateAgain,
+                practice =
+                    if (practice) {
+                        { tap ->
+                            PracticeActions(
+                                saved = null,
+                                save = { meaning ->
+                                    practiceSaves += tap to meaning
+                                    SavedWord(
+                                        "practice-${tap.token.text}",
+                                        tap.token.text,
+                                        null,
+                                        "en",
+                                        "vi",
+                                        meaning,
+                                        original,
+                                        translated,
+                                        null,
+                                        1_000,
+                                        3_000,
+                                        false,
+                                    )
+                                },
+                                remove = { card -> practiceRemoved += card },
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 ankiCard =
                     if (anki) {
                         { tap, meaning ->
@@ -261,8 +296,14 @@ class PhraseSelectionUiTest {
         showCard(dictionary = { entry })
         tapWord(original, "looking")
         compose.onNodeWithTag("dictionary_card").assertIsDisplayed()
-        compose.onNodeWithTag("dictionary_ipa").assertIsDisplayed()
+        // The Youdao bar's top row is the word and its IPA, not the old icon toolbar.
+        compose.onNodeWithTag("phrase_word").assertIsDisplayed()
+        compose.onNodeWithTag("phrase_reading").assertIsDisplayed()
         compose.onNodeWithText("/ˈlʊkɪŋ/").assertIsDisplayed()
+        compose.onNodeWithTag("phrase_practice_toggle").assertDoesNotExist()
+        compose.onNodeWithTag("dictionary_ipa").assertDoesNotExist()
+        compose.onNodeWithTag("phrase_copy").assertDoesNotExist()
+        compose.onNodeWithTag("phrase_translate").assertDoesNotExist()
         compose.onNodeWithTag("dictionary_meaning_0").assertIsDisplayed()
         compose.onNodeWithTag("dictionary_example_0").assertIsDisplayed()
         // The bar must not ask for a translation when the dictionary answered.
@@ -270,6 +311,67 @@ class PhraseSelectionUiTest {
         saveUiEvidence("phrase-bar-dictionary")
         compose.waitForIdle()
         assertEquals(0, translatedTexts.size)
+    }
+
+    @Test
+    fun theDictionaryBarSpeaksTheWordFromItsSpeaker() {
+        val entry =
+            DictionaryEntry(
+                word = "looking",
+                ipaUs = "/ˈlʊkɪŋ/",
+                meanings = listOf(DictionaryMeaning("v.", listOf("看"))),
+                examples = emptyList(),
+            )
+        showCard(dictionary = { entry })
+        tapWord(original, "looking")
+        compose.onNodeWithTag("phrase_speaker").assertIsDisplayed()
+        compose.onNodeWithTag("phrase_speaker").performClick()
+        assertEquals(listOf("looking" to false), spoken)
+        saveUiEvidence("phrase-bar-speaker")
+    }
+
+    @Test
+    fun theDictionaryBarSavesAndRemovesTheWordWithOneBookmark() {
+        val entry =
+            DictionaryEntry(
+                word = "looking",
+                ipaUs = "/ˈlʊkɪŋ/",
+                meanings = listOf(DictionaryMeaning("v.", listOf("看"))),
+                examples = emptyList(),
+            )
+        showCard(dictionary = { entry }, practice = true)
+        tapWord(original, "looking")
+        compose.onNodeWithTag("phrase_practice_toggle").assertIsDisplayed()
+        compose.onNodeWithTag("phrase_practice_toggle").performClick()
+        compose.waitUntil(5_000) { practiceSaves.isNotEmpty() }
+        val (savedTap, savedMeaning) = practiceSaves.single()
+        assertEquals("looking", savedTap.token.text)
+        assertTrue("The bookmark saved no meaning", savedMeaning.isNotBlank())
+        saveUiEvidence("phrase-bar-practice-saved")
+        // The filled bookmark asks before removing: removal also deletes the card's review history.
+        compose.onNodeWithTag("phrase_practice_toggle").performClick()
+        compose.onNodeWithText(context.getString(R.string.practice_delete_word_title, "looking")).assertIsDisplayed()
+        saveUiEvidence("phrase-bar-practice-remove")
+        compose.onNodeWithTag("confirm_remove_practice").performClick()
+        compose.waitUntil(5_000) { practiceRemoved.size == 1 }
+        assertEquals("practice-looking", practiceRemoved.single().id)
+    }
+
+    @Test
+    fun theDictionaryBarHidesThePreparingPronunciationNote() {
+        val entry =
+            DictionaryEntry(
+                word = "looking",
+                ipaUs = "/ˈlʊkɪŋ/",
+                meanings = listOf(DictionaryMeaning("v.", listOf("看", "寻找"))),
+                examples = emptyList(),
+            )
+        val preparing = context.getString(R.string.practice_preparing_pronunciation)
+        showCard(dictionary = { entry }, speechMessage = preparing)
+        tapWord(original, "looking")
+        compose.onNodeWithTag("phrase_action_bar").assertIsDisplayed()
+        compose.onNodeWithText(preparing).assertDoesNotExist()
+        saveUiEvidence("phrase-bar-dictionary-no-preparing-note")
     }
 
     @Test
