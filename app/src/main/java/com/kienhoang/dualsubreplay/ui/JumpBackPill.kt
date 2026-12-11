@@ -102,6 +102,32 @@ private fun LazyListState.placementOf(target: Int): ActiveRowPlacement {
 }
 
 /**
+ * True from the moment the learner drags the list until the playing row is back on screen or
+ * they tap the "Now playing" pill. Playback leaves the transcript where they put it while it is
+ * true, instead of bringing the playing line back once the browsing time ends (owner request
+ * 2026-12-11). Scrolls the app makes itself do not set it.
+ */
+@Composable
+internal fun rememberLearnerAway(
+    listState: LazyListState,
+    target: Int,
+): MutableState<Boolean> {
+    val away = remember(listState) { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) away.value = true
+        }
+    }
+    LaunchedEffect(listState, target) {
+        snapshotFlow { listState.isScrollInProgress to listState.placementOf(target) }
+            .collect { (scrolling, placement) ->
+                if (!scrolling && placement == ActiveRowPlacement.VISIBLE) away.value = false
+            }
+    }
+    return away
+}
+
+/**
  * True from the moment the learner drags the list until [JUMP_BACK_LINGER_MS] after the list
  * stops moving. Scrolls the app makes itself (following playback) do not count.
  */
@@ -137,6 +163,8 @@ internal fun JumpBackPill(
     modifier: Modifier = Modifier,
     browsing: MutableState<Boolean> = rememberLearnerBrowsing(listState),
     centre: Boolean = false,
+    /** Called when the pill brings the learner back, so playback may follow the list again. */
+    onReturn: () -> Unit = {},
 ) {
     val placement by remember(listState, target) { derivedStateOf { listState.placementOf(target) } }
     val scope = rememberCoroutineScope()
@@ -150,6 +178,7 @@ internal fun JumpBackPill(
         Surface(
             onClick = {
                 browsing.value = false
+                onReturn()
                 scope.launch {
                     if (centre) {
                         listState.centreRow(

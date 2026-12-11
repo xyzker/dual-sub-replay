@@ -1167,8 +1167,9 @@ internal fun SubtitleTimeline(
     // visibly walking through hundreds of rows before catching up.
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = activeIndex.coerceAtLeast(0))
     val browsing = rememberLearnerBrowsing(listState)
+    val away = rememberLearnerAway(listState, activeIndex)
     val centre = state.transcriptFollow == TranscriptFollow.CENTER
-    FollowPlayingRow(listState, activeIndex, browsing, centre)
+    FollowPlayingRow(listState, activeIndex, browsing, centre, away)
 
     KeepActiveRowOnScreen(listState, activeIndex)
     PrepareUpcomingTokens(
@@ -1245,6 +1246,7 @@ internal fun SubtitleTimeline(
             modifier = Modifier.align(Alignment.BottomCenter),
             browsing = browsing,
             centre = centre,
+            onReturn = { away.value = false },
         )
     }
     tvLine?.let { TvLineWords(it, state.resolvedSourceLanguage ?: state.sourcePreference, onReplay, onWordClick) { tvLine = null } }
@@ -1442,6 +1444,7 @@ private fun FollowPlayingRow(
     target: Int,
     browsing: State<Boolean>,
     centre: Boolean,
+    away: State<Boolean>,
 ) {
     val previousIndex = remember { mutableIntStateOf(-1) }
     LaunchedEffect(target, centre) {
@@ -1450,10 +1453,13 @@ private fun FollowPlayingRow(
         val globalIndex = target
         val lastIndex = previousIndex.intValue
         previousIndex.intValue = globalIndex
+        // After the learner scrolls away, playback leaves the list where they put it until the
+        // playing row is on screen again or they tap "Now playing" (owner request 2026-12-11).
+        if (away.value) return@LaunchedEffect
         if (listState.isScrollInProgress) {
             snapshotFlow { listState.isScrollInProgress }.first { !it }
         }
-        if (listState.isScrollInProgress) return@LaunchedEffect
+        if (listState.isScrollInProgress || away.value) return@LaunchedEffect
         val visibleItemIndices = snapshotFlow {
             listState.layoutInfo.visibleItemsInfo.map { it.index }
         }.first { it.isNotEmpty() }

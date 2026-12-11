@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -292,6 +293,44 @@ class LearningPlayerUiTest {
         composeRule.onNodeWithContentDescription("Dual-subtitle settings").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Hide dual subtitles").assertDoesNotExist()
         composeRule.onNodeWithTag("learning_subtitle_overlay").performClick()
+        composeRule.onNodeWithContentDescription("Dual-subtitle settings").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Hide dual subtitles").assertIsDisplayed()
+    }
+
+    @Test
+    fun fullscreenOverlayKeepsItsSizeOnTapAndShowsActionsOnLongPress() {
+        composeRule.setContent {
+            DualSubTheme {
+                Box(Modifier.fillMaxSize()) {
+                    LearningSubtitleOverlay(
+                        content =
+                            LearningOverlayContent(
+                                // A wide gap, so the test can hold a blank spot between words.
+                                originalText = "What          will we discuss?",
+                                translatedText = null,
+                                statusText = null,
+                            ),
+                        fontScale = 1f,
+                        isFullscreen = true,
+                        modifier = Modifier.align(Alignment.Center),
+                        onSettings = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+
+        val box = composeRule.onNodeWithTag("learning_subtitle_overlay")
+        val before = box.getBoundsInRoot()
+        val width = before.right - before.left
+        box.performClick()
+        composeRule.onNodeWithContentDescription("Dual-subtitle settings").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Hide dual subtitles").assertDoesNotExist()
+        val after = box.getBoundsInRoot()
+        assertEquals("a tap keeps the box its size", width.value, (after.right - after.left).value, 0.5f)
+
+        // Holding the gap between words still reaches the box's buttons (the owner's way to close it).
+        box.performTouchInput { longClick(center) }
         composeRule.onNodeWithContentDescription("Dual-subtitle settings").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Hide dual subtitles").assertIsDisplayed()
     }

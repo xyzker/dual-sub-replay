@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -955,6 +956,11 @@ internal fun LearningSubtitleOverlay(
     }
 
     var overlayActionsVisible by remember { mutableStateOf(false) }
+    // A tap must not resize the fullscreen box; a deliberate long press still reaches its buttons.
+    val toggleOverlayActions = {
+        onInteraction()
+        overlayActionsVisible = !overlayActionsVisible
+    }
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     var selfHeightPx by remember { mutableIntStateOf(0) }
@@ -1052,10 +1058,13 @@ internal fun LearningSubtitleOverlay(
                             )
                         }
                     }
-                }.clickable {
-                    onInteraction()
-                    overlayActionsVisible = !overlayActionsVisible
-                },
+                }.then(
+                    if (isFullscreen) {
+                        Modifier.combinedClickable(onClick = onInteraction, onLongClick = toggleOverlayActions)
+                    } else {
+                        Modifier.clickable(onClick = toggleOverlayActions)
+                    },
+                ),
         shape = RoundedCornerShape(10.dp),
         color = backgroundColor,
         contentColor = Color(0xFFF3FAFA),
@@ -1123,8 +1132,9 @@ internal fun LearningSubtitleOverlay(
                                     },
                                     onBlankTap = {
                                         onInteraction()
-                                        overlayActionsVisible = !overlayActionsVisible
+                                        if (!isFullscreen) overlayActionsVisible = !overlayActionsVisible
                                     },
+                                    onBlankLongPress = if (isFullscreen) toggleOverlayActions else null,
                                     overflow = TextOverflow.Ellipsis,
                                     centered = true,
                                 )
@@ -1188,8 +1198,9 @@ internal fun LearningSubtitleOverlay(
                                     },
                                     onBlankTap = {
                                         onInteraction()
-                                        overlayActionsVisible = !overlayActionsVisible
+                                        if (!isFullscreen) overlayActionsVisible = !overlayActionsVisible
                                     },
+                                    onBlankLongPress = if (isFullscreen) toggleOverlayActions else null,
                                     alignedOriginalTokens = origTokens,
                                     overflow = TextOverflow.Ellipsis,
                                     centered = true,

@@ -3,7 +3,9 @@
 ## Status
 
 Implemented (owner pick 2026-11-03, "Both in one PR"). Merge and release still need the owner's
-go-ahead.
+go-ahead. The browsing behavior below is superseded on 2026-12-11: scrolling away now keeps the
+list there until the playing row is visible again or the learner taps the pill, not only for 2 s
+(see [the fullscreen tap and transcript follow spec](2026-12-11-fullscreen-tap-and-transcript-follow.md)).
 
 ## Context / problem
 

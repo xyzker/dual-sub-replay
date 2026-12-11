@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -49,7 +50,8 @@ class SubtitlesStayClosedTest {
             val fullscreenBox = hasTestTag("learning_subtitle_overlay") and hasAnyAncestor(isDialog())
             compose.waitUntil(5000) { compose.onAllNodes(fullscreenBox).fetchSemanticsNodes().isNotEmpty() }
             // Tap the box's edge: a tap on a word opens the word card instead of the box's buttons.
-            compose.onNode(fullscreenBox).performTouchInput { click(centerLeft.copy(x = 6f)) }
+            // A tap no longer opens them (owner request 2026-12-11); a long press does.
+            compose.onNode(fullscreenBox).performTouchInput { longClick(centerLeft.copy(x = 6f)) }
             compose.onNodeWithContentDescription("Hide dual subtitles").performClick()
             compose.waitUntil(5000) { model.state.value.subtitlesClosedByUser && exists("show_subtitles") }
             compose.waitForIdle()

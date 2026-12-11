@@ -629,6 +629,8 @@ internal fun SelectableSubtitleText(
     highlightColor: Color,
     onWordClick: (WordTap) -> Unit,
     onBlankTap: () -> Unit,
+    /** A long press on empty space between words (not on a word, which starts a selection). */
+    onBlankLongPress: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     alignedOriginalTokens: List<AnalyzedToken>? = null,
     maxLines: Int = Int.MAX_VALUE,
@@ -667,29 +669,29 @@ internal fun SelectableSubtitleText(
             spoken?.let { said -> controller.actions.selectLine(said, translated, singleWord, lineLanguage) }
         }
     }
-    val shown =
-        if (start != null && end != null) {
-            AnnotatedString
-                .Builder(annotated)
-                .apply {
-                    addStyle(SpanStyle(background = highlightColor.copy(alpha = 0.38f)), start, end)
-                }.toAnnotatedString()
-        } else {
-            annotated
-        }
+    val shown = highlightedLine(annotated, start, end, highlightColor)
     val underlines = remember(annotated) { annotated.subtitleWordUnderlines() }
 
     // Moves the dragged end of the selection to the word under [point], in this line's pixels.
     fun dragTo(point: Offset) = drag.moveTo(point, layout, tokens) { range -> controller.select(owner, range) }
 
     val currentOnBlankTap by rememberUpdatedState(onBlankTap)
+    val currentOnBlankLongPress by rememberUpdatedState(onBlankLongPress)
     val side = lineSideUnlessCentered(text, centered)
     Box(modifier.then(side)) {
         BasicText(
             text = shown,
             modifier =
                 side
-                    .selectableWords(controller, owner, tokens, { layout }, drag, ::dragTo) { currentOnBlankTap() }
+                    .selectableWords(
+                        controller,
+                        owner,
+                        tokens,
+                        { layout },
+                        drag,
+                        ::dragTo,
+                        onBlankLongPress = if (onBlankLongPress != null) ({ currentOnBlankLongPress?.invoke() }) else null,
+                    ) { currentOnBlankTap() }
                     .subtitleWordUnderlines(underlines) { layout },
             style = style.inLineDirection().centeredIf(centered),
             maxLines = maxLines,
@@ -742,6 +744,23 @@ internal fun SelectableSubtitleText(
     }
 }
 
+/** [annotated] with a selection tint over characters [start]..[end], or unchanged without a selection. */
+private fun highlightedLine(
+    annotated: AnnotatedString,
+    start: Int?,
+    end: Int?,
+    highlightColor: Color,
+): AnnotatedString =
+    if (start != null && end != null) {
+        AnnotatedString
+            .Builder(annotated)
+            .apply {
+                addStyle(SpanStyle(background = highlightColor.copy(alpha = 0.38f)), start, end)
+            }.toAnnotatedString()
+    } else {
+        annotated
+    }
+
 /**
  * The line's touch handling: a tap selects, moves or clears the selection (or runs [onBlankTap]
  * between words), and holding a word starts a selection that grows with the finger.
@@ -753,6 +772,7 @@ private fun Modifier.selectableWords(
     layout: () -> TextLayoutResult?,
     drag: SelectionDrag,
     dragTo: (Offset) -> Unit,
+    onBlankLongPress: (() -> Unit)?,
     onBlankTap: () -> Unit,
 ): Modifier =
     pointerInput(owner, tokens) {
@@ -769,13 +789,19 @@ private fun Modifier.selectableWords(
         )
     }
         // Inside the tap detector, so a long press's lift reaches it first and is never a tap.
-        .pointerInput(owner, tokens) {
+        .pointerInput(owner, tokens, onBlankLongPress != null) {
             detectDragGesturesAfterLongPress(
                 onDragStart = { position ->
-                    val word = layout()?.wordNear(tokens, position) ?: -1
-                    if (word >= 0) {
-                        drag.start(fixedWord = word, from = null)
-                        dragTo(position)
+                    val layout = layout()
+                    // A held word selects it; a held gap between words opens the box's own buttons.
+                    if (layout != null && onBlankLongPress != null && layout.isBlankAt(position)) {
+                        onBlankLongPress()
+                    } else {
+                        val word = layout?.wordNear(tokens, position) ?: -1
+                        if (word >= 0) {
+                            drag.start(fixedWord = word, from = null)
+                            dragTo(position)
+                        }
                     }
                 },
                 onDrag = { change, _ -> if (drag.active) dragTo(change.position) },
@@ -905,6 +931,12 @@ private fun TextLayoutResult.wordNear(
     tokens: List<AnalyzedToken>,
     position: Offset,
 ): Int = nearestWord(tokens, characterAt(position).takeIf { it >= 0 } ?: getOffsetForPosition(position))
+
+/** True when [position] sits on the whitespace between words rather than on a word. */
+private fun TextLayoutResult.isBlankAt(position: Offset): Boolean {
+    val character = characterAt(position)
+    return character >= 0 && layoutInput.text.getOrNull(character)?.isWhitespace() == true
+}
 
 /** What the magnifier shows for a finger at [position]: the middle of that line, held within the line's ends. */
 private fun TextLayoutResult.magnifierSource(position: Offset): Offset {

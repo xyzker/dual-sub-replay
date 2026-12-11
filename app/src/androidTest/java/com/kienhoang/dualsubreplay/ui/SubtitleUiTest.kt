@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -503,6 +504,56 @@ class SubtitleUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Original line 4").assertIsDisplayed()
         composeRule.onNodeWithTag("jump_back_pill").assertDoesNotExist()
+    }
+
+    @Test
+    fun scrollingAwayKeepsTheTranscriptWhereTheLearnerLeftIt() {
+        val segments =
+            (0 until 60).map { index ->
+                SubtitleSegment(
+                    id = index.toLong(),
+                    startMs = index * 2_000L,
+                    endMs = index * 2_000L + 1_900L,
+                    originalText = "Original line $index",
+                    translatedText = "Translated line $index",
+                )
+            }
+        var state by mutableStateOf(
+            DualSubUiState(
+                segments = segments,
+                currentIndex = 30,
+                playbackPaused = true,
+                wordHighlightEnabled = false,
+                wordLearningEnabled = false,
+            ),
+        )
+        composeRule.setContent {
+            DualSubTheme {
+                Box(Modifier.fillMaxWidth().height(360.dp).testTag("timeline_viewport")) {
+                    SubtitleTimeline(state, onReplay = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Original line 30").assertIsDisplayed()
+
+        // The learner drags the list, then goes back to the start; the playing line stays below.
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag("timeline_viewport").performTouchInput { swipeUp() }
+        composeRule.mainClock.advanceTimeBy(2_000)
+        composeRule.onNodeWithTag("subtitle_timeline_list").performScrollToIndex(0)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.mainClock.advanceTimeBy(JUMP_BACK_LINGER_MS + 3_000)
+        composeRule.onNodeWithText("Original line 30").assertDoesNotExist()
+
+        // Playback moves on; the list stays where the learner put it instead of following the line.
+        state = state.copy(currentIndex = 31)
+        composeRule.mainClock.advanceTimeBy(2_000)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Original line 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Original line 30").assertDoesNotExist()
+        composeRule.onNodeWithText("Original line 31").assertDoesNotExist()
     }
 
     @Test

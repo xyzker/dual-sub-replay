@@ -40,4 +40,10 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   (`overlayLineButtonsVisible`). New-word
   and saved-word marks are colored underlines drawn over the subtitle text, never
   per-word background spans.
+- Transcript panel and fullscreen box taps (owner request 2026-12-11, [spec](../../specs/2026-12-11-fullscreen-tap-and-transcript-follow.md)):
+  a tap on the fullscreen box never opens its settings or close buttons and never resizes it;
+  a long press on the box's padding or a gap between words does. In the panel,
+  `ui/JumpBackPill.kt`'s `rememberLearnerAway` keeps the list where the learner scrolled until
+  the playing row is on screen again or they tap the "Now playing" pill; playback does not
+  pull it back after the pill's 2 s browsing time.
 - Main-frame navigation goes through `classifyMainFrameUrl` → `YOUTUBE_WEB` (embed) / `GOOGLE_SIGN_IN` (embed during sign-in flow; while it runs, only Google's own hosts such as country domains and gstatic stay inside, `isGoogleSignInStepUrl`, and other pages go to the browser) / `OPEN_EXTERNAL` (browser) / `BLOCK`. JS snapshot/replay scripts must keep re-verifying the executing origin (`https:` + `*.youtube.com`); including asynchronous callbacks, and `PlaybackArchitectureTest` asserts the literal script text. Sign-in pages are a distinct navigation case, not permission to run playback scripts on arbitrary origins.
