@@ -224,4 +224,6 @@
     <string name="listening_practice_title">듣기 연습</string>
     <string name="listening_show_line">이 줄 보기</string>
     <string name="listening_hide_line">이 줄 숨기기</string>
+    <string name="settings_player_swipes_title">밝기 및 볼륨 밀기</string>
+    <string name="settings_player_swipes_description">동영상 왼쪽을 위아래로 밀면 밝기, 오른쪽을 위아래로 밀면 볼륨이 조절됩니다.</string>
 </resources>

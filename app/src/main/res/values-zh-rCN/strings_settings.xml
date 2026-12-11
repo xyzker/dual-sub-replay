@@ -224,4 +224,6 @@
     <string name="listening_practice_title">听力练习</string>
     <string name="listening_show_line">显示这一行</string>
     <string name="listening_hide_line">隐藏这一行</string>
+    <string name="settings_player_swipes_title">滑动调节亮度和音量</string>
+    <string name="settings_player_swipes_description">在视频左侧上下滑动调节亮度，在右侧上下滑动调节音量。</string>
 </resources>

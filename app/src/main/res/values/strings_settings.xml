@@ -224,4 +224,6 @@
     <string name="listening_practice_title">Listening practice</string>
     <string name="listening_show_line">Show this line</string>
     <string name="listening_hide_line">Hide this line</string>
+    <string name="settings_player_swipes_title">Brightness and volume swipes</string>
+    <string name="settings_player_swipes_description">Swipe up or down on the left of the video for brightness, on the right for volume.</string>
 </resources>

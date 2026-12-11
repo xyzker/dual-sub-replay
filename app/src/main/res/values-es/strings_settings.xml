@@ -224,4 +224,6 @@
     <string name="listening_practice_title">Práctica de escucha</string>
     <string name="listening_show_line">Mostrar esta línea</string>
     <string name="listening_hide_line">Ocultar esta línea</string>
+    <string name="settings_player_swipes_title">Deslizar para brillo y volumen</string>
+    <string name="settings_player_swipes_description">Desliza hacia arriba o abajo a la izquierda del vídeo para el brillo y a la derecha para el volumen.</string>
 </resources>

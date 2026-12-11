@@ -224,4 +224,6 @@
     <string name="listening_practice_title">Latihan mendengar</string>
     <string name="listening_show_line">Tampilkan baris ini</string>
     <string name="listening_hide_line">Sembunyikan baris ini</string>
+    <string name="settings_player_swipes_title">Geser kecerahan dan volume</string>
+    <string name="settings_player_swipes_description">Geser ke atas atau ke bawah di sisi kiri video untuk kecerahan, di sisi kanan untuk volume.</string>
 </resources>

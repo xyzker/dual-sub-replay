@@ -47,11 +47,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -503,6 +505,37 @@ internal fun SingleYouTubePage(
         }
     }
 
+    // Brightness and volume swipes on the video (PlayerGestures.kt). The page's last poll says
+    // where the video ends, fresh on every page, unlike the kept youtubePlayerFrame.
+    val swipePage = remember { MutableStateFlow<PlayerSwipePage?>(null) }
+    val swipesEnabled = rememberUpdatedState(rememberPlayerSwipesEnabled())
+    // Sends the swipe's speed guard to the page; the page's WebView is made below it.
+    val swipePageScripts = remember(webViewGeneration) { SwipePageScripts() }
+    val windowBrightness = remember { PlayerWindowBrightness() }
+    DisposableEffect(windowBrightness, context) {
+        val window = context.playerActivity()?.window
+        windowBrightness.register(window)
+        onDispose { windowBrightness.unregister(window) }
+    }
+    val pageSwipes =
+        remember(webViewGeneration) {
+            PlayerGestureController(
+                context = context,
+                brightness = windowBrightness,
+                videoBottomPx = { view ->
+                    val page = swipePage.value
+                    if (!swipesEnabled.value || !playerSwipesActOnPage(page?.url, page?.frame)) {
+                        return@PlayerGestureController null
+                    }
+                    playerFrameBottomPx(page?.frame, view.width, view.height)
+                },
+                // The page's press and hold would speed the video up to 2x while a swipe holds the
+                // finger down; the guard keeps that speed out of a swipe
+                // (ui/PlayerSwipeScripts.kt).
+                onSwipeSpeedGuard = swipePageScripts::setSpeedGuard,
+            )
+        }
+
     val webView = remember(webViewGeneration) {
         if (BuildConfig.DEBUG) {
             val packageInfo = WebView.getCurrentWebViewPackage()
@@ -513,7 +546,7 @@ internal fun SingleYouTubePage(
         }
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        OffScreenPlaybackWebView(context) { WebVideoBridge.playback.value.isPlaying() }.apply {
+        OffScreenPlaybackWebView(context, { WebVideoBridge.playback.value.isPlaying() }, pageSwipes).apply {
             useTabAccount(account)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -567,6 +600,8 @@ internal fun SingleYouTubePage(
                 // Before the page player loads, so its caption downloads are kept for the full transcript.
                 WebViewCompat.addDocumentStartJavaScript(this, WEB_CAPTION_CAPTURE_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
                 WebViewCompat.addDocumentStartJavaScript(this, WEB_HIDE_OPEN_APP_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
+                // The speed a player swipe must keep, before YouTube's player can change it.
+                WebViewCompat.addDocumentStartJavaScript(this, WEB_SWIPE_SPEED_GUARD_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
             }
 
             webViewClient = object : WebViewClient() {
@@ -727,6 +762,11 @@ internal fun SingleYouTubePage(
         }
     }
 
+    DisposableEffect(webView, swipePageScripts) {
+        swipePageScripts.attach(webView)
+        onDispose { swipePageScripts.attach(null) }
+    }
+
     LaunchedEffect(navigationRequestId, initialUrl, webView) {
         if (navigationRequestId == handledNavigationRequestId) return@LaunchedEffect
         handledNavigationRequestId = navigationRequestId
@@ -837,6 +877,7 @@ internal fun SingleYouTubePage(
                         youtubePlayerControlsVisible.value = snapshot.controlsVisible
                         youtubeNativeDialogVisible.value = snapshot.nativeDialogVisible
                         if (fullscreenSession == null) snapshot.playerFrame?.let { youtubePlayerFrame.value = it }
+                        swipePage.value = PlayerSwipePage(snapshot.url, snapshot.playerFrame)
                         reportNavigation(webView, snapshot.url)
                         val receivedAt = android.os.SystemClock.elapsedRealtime()
                         val accepted = clock.accept(snapshot, requestedAt, receivedAt, System.currentTimeMillis())
@@ -1048,11 +1089,33 @@ internal fun SingleYouTubePage(
             // Fullscreen is a window of its own, so the root's tap-elsewhere never sees a tap on the
             // video here: the word tap bar stayed open until its X (lion737, Discussion #81, 2026-12-04).
             val phraseSelection = rememberPhraseSelection()
+            // Fullscreen is a window of its own, so a swipe here sets that window's brightness too.
+            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+            DisposableEffect(dialogWindow) {
+                windowBrightness.register(dialogWindow)
+                onDispose { windowBrightness.unregister(dialogWindow) }
+            }
+            val fullscreenSwipes =
+                remember(session) {
+                    PlayerGestureController(
+                        context = context,
+                        brightness = windowBrightness,
+                        // The dialog holds only the video, so the whole window is the video.
+                        videoBottomPx = { view ->
+                            if (!swipesEnabled.value || !playerSwipesActOnUrl(swipePage.value?.url)) {
+                                return@PlayerGestureController null
+                            }
+                            view.height.toFloat()
+                        },
+                        // The fullscreen video is the page's own element: its guard goes to the page.
+                        onSwipeSpeedGuard = { active -> webView.evaluateJavascript(webSwipeSpeedGuardScript(active), null) },
+                    )
+                }
             Box(Modifier.fillMaxSize().background(Color.Black).clearPhraseSelectionOnTapElsewhere(phraseSelection)) {
                 AndroidView(
                     factory = { frameContext ->
                         (session.view.parent as? ViewGroup)?.removeView(session.view)
-                        OffScreenPlaybackFrame(frameContext) { WebVideoBridge.playback.value.isPlaying() }.apply {
+                        OffScreenPlaybackFrame(frameContext, fullscreenSwipes) { WebVideoBridge.playback.value.isPlaying() }.apply {
                             addView(
                                 session.view,
                                 FrameLayout.LayoutParams(

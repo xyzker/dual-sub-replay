@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -704,6 +705,9 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
 
     val fullscreenLearningOverlay: @Composable BoxScope.() -> Unit = {
         HideFullscreenSystemBars()
+        // The brightness or volume a swipe set (PlayerGestures.kt); fullscreen is its own window.
+        // Centred, so it stays clear of the subtitle box, which sits near the top or the bottom.
+        PlayerGestureHud(Modifier.align(Alignment.Center))
         if (!youtubeDialogVisible && overlayContent != null && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
             if (state.subtitlesClosedByUser || overlayContent.isEmpty()) {
                 MovableSubtitleFab(
@@ -801,6 +805,13 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             // Drawn beside DualSubApp, so the bubble, the word tap bar and the selection handles need the
             // app theme; without it they show Material's default purple (owner screenshots, 2026-12-05).
             DualSubTheme {
+                // Brightness and volume swipes show their level over the video, in every player view.
+                PlayerGestureHud(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 52.dp),
+                )
                 if (videoOverlayShown && state.subtitlesClosedByUser) {
                     // Closed earlier (often in fullscreen): the box stays closed until the bubble is tapped.
                     // Fullscreen draws its own bubble above this window.

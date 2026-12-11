@@ -85,6 +85,14 @@ internal fun PlaybackSettingsSection() {
         onCheckedChange = { preferences.edit().putBoolean(WHOLE_TRANSCRIPT_PREFERENCE, it).apply() },
         testTag = "whole_transcript_switch",
     )
+    // Brightness and volume swipes on the video (owner request 2026-12-11).
+    SettingsSwitchRow(
+        title = stringResource(R.string.settings_player_swipes_title),
+        description = stringResource(R.string.settings_player_swipes_description),
+        checked = rememberPlayerSwipesEnabled(),
+        onCheckedChange = { preferences.edit().putBoolean(PLAYER_SWIPES_PREFERENCE, it).apply() },
+        testTag = "player_swipes_switch",
+    )
 }
 
 /**

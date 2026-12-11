@@ -507,6 +507,12 @@ internal enum class SearchableSetting(
         "whole_transcript_switch",
         setOf(WHOLE_TRANSCRIPT_PREFERENCE),
     ),
+    PLAYER_SWIPES(
+        R.string.settings_player_swipes_title,
+        MoreSettingsSection.PLAYBACK,
+        "player_swipes_switch",
+        setOf(PLAYER_SWIPES_PREFERENCE),
+    ),
     SKIP_ADS(R.string.ads_skip_ads_title, MoreSettingsSection.ADS, "skip_ads_switch", setOf(SKIP_ADS_PREFERENCE)),
     SKIP_SPONSORS(R.string.ads_skip_sponsors_title, MoreSettingsSection.ADS, "skip_sponsors_switch", setOf(SKIP_SPONSORS_PREFERENCE)),
     ALWAYS_SKIP_SPONSORS(

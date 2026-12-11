@@ -18,6 +18,9 @@ import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
 internal class OffScreenPlaybackWebView(
     context: Context,
     private val keepPlaying: () -> Boolean,
+    /** Brightness and volume swipes; it sees each touch first and takes only a swipe
+     *  (`ui/PlayerGestures.kt`). */
+    private val swipes: PlayerGestureController? = null,
 ) : WebView(context) {
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(windowVisibilityForPage(visibility, keepPlaying()))
@@ -25,6 +28,7 @@ internal class OffScreenPlaybackWebView(
 
     // The WebView provider can skip View's OnTouchListener and intercept, so record every touch here.
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (swipes?.onTouch(this, event) == true) return true
         if (event.actionMasked == MotionEvent.ACTION_DOWN) recordPageTouch()
         return super.dispatchTouchEvent(event)
     }
@@ -39,6 +43,8 @@ internal class OffScreenPlaybackWebView(
 @SuppressLint("ViewConstructor")
 internal class OffScreenPlaybackFrame(
     context: Context,
+    /** Brightness and volume swipes over the fullscreen video (`ui/PlayerGestures.kt`). */
+    private val swipes: PlayerGestureController? = null,
     private val keepPlaying: () -> Boolean,
 ) : FrameLayout(context) {
     override fun dispatchWindowVisibilityChanged(visibility: Int) {
@@ -46,6 +52,7 @@ internal class OffScreenPlaybackFrame(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (swipes?.onTouch(this, event) == true) return true
         if (event.actionMasked == MotionEvent.ACTION_DOWN) recordPageTouch()
         return super.dispatchTouchEvent(event)
     }

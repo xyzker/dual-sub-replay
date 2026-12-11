@@ -47,3 +47,17 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   the playing row is on screen again or they tap the "Now playing" pill; playback does not
   pull it back after the pill's 2 s browsing time.
 - Main-frame navigation goes through `classifyMainFrameUrl` → `YOUTUBE_WEB` (embed) / `GOOGLE_SIGN_IN` (embed during sign-in flow; while it runs, only Google's own hosts such as country domains and gstatic stay inside, `isGoogleSignInStepUrl`, and other pages go to the browser) / `OPEN_EXTERNAL` (browser) / `BLOCK`. JS snapshot/replay scripts must keep re-verifying the executing origin (`https:` + `*.youtube.com`); including asynchronous callbacks, and `PlaybackArchitectureTest` asserts the literal script text. Sign-in pages are a distinct navigation case, not permission to run playback scripts on arbitrary origins.
+- Brightness and volume swipes (owner request 2026-12-11, [spec](../../specs/2026-12-11-player-brightness-and-volume-swipes.md)):
+  `ui/PlayerGestures.kt` reads the touches the page already gets (`OffScreenPlaybackWebView.dispatchTouchEvent`,
+  and `OffScreenPlaybackFrame` for the fullscreen dialog) and takes only a clear up/down swipe that starts
+  on the video: the left half sets the app window's `screenBrightness` (and fullscreen's dialog window;
+  never the phone's brightness, and no permission is added, 5 % floor), the right half sets `STREAM_MUSIC`
+  without `FLAG_SHOW_UI`; the app's own pill shows either level with its own icon (sun, speaker), never
+  Android's volume panel. A tap, double tap, long press, progress-bar scrub, page scroll or subtitle-box
+  drag never becomes a swipe, and the swipe only arms on a fresh player frame from the current poll on a
+  playable, non-Shorts page. Holding a finger on YouTube's player plays at 2x, and a swipe holds it there
+  too: `ui/PlayerSwipeScripts.kt` is installed before the player loads (one of the document-start scripts,
+  `https:` + `*.youtube.com` only), remembers the video's speed at the page's own touch start, and while
+  the app says a swipe is running drops the page's `playbackRate` writes, putting back the speed the touch
+  began with; it never sets a speed itself and lets go after 8 s at most. Settings → Playback's switch
+  (`player_swipes`, on by default) turns it off; the pill hides a second after the last change.

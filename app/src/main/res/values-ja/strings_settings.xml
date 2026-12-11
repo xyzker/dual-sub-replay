@@ -224,4 +224,6 @@
     <string name="listening_practice_title">リスニング練習</string>
     <string name="listening_show_line">この行を表示</string>
     <string name="listening_hide_line">この行を隠す</string>
+    <string name="settings_player_swipes_title">明るさと音量のスワイプ</string>
+    <string name="settings_player_swipes_description">動画の左側を上下にスワイプすると明るさ、右側を上下にスワイプすると音量を調整します。</string>
 </resources>

@@ -224,4 +224,6 @@
     <string name="listening_practice_title">Luyện nghe</string>
     <string name="listening_show_line">Hiện dòng này</string>
     <string name="listening_hide_line">Ẩn dòng này</string>
+    <string name="settings_player_swipes_title">Vuốt chỉnh độ sáng và âm lượng</string>
+    <string name="settings_player_swipes_description">Vuốt lên hoặc xuống ở bên trái video để chỉnh độ sáng, ở bên phải để chỉnh âm lượng.</string>
 </resources>
