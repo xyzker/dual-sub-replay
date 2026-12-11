@@ -6,15 +6,13 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 /**
  * The video's up/down swipe against a real window (docs/specs/2026-12-11-player-brightness-and-volume-swipes.md):
- * a clear vertical swipe is the player's, everything else stays the page's, and the page's speed is
- * locked only while a swipe runs.
+ * a clear vertical swipe is the player's, everything else stays the page's, and the first move that
+ * makes it a swipe tells the host to end the page's touch.
  */
 class PlayerGestureTouchTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -40,73 +38,61 @@ class PlayerGestureTouchTest {
         brightness: PlayerWindowBrightness,
         bottomPx: Float? = videoBottom,
         onLevel: (PlayerGestureSide, Float) -> Unit = { _, _ -> },
-        guards: MutableList<Boolean> = mutableListOf(),
     ): PlayerGestureController =
         PlayerGestureController(
             context = compose.activity,
             brightness = brightness,
             videoBottomPx = { bottomPx },
             onLevel = onLevel,
-            onSwipeSpeedGuard = { guards += it },
         )
 
     @Test
     fun aTapAndASidewaysDragStayWithThePage() {
         compose.activity.runOnUiThread {
-            val guards = mutableListOf<Boolean>()
-            val gestures = controller(PlayerWindowBrightness(), guards = guards)
+            val gestures = controller(PlayerWindowBrightness())
             val view = touchView()
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 600f, 0)))
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 101f, 601f, 120)))
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 600f, 1_000)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 600f, 0)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 101f, 601f, 120)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 600f, 1_000)))
             // Sideways, like scrubbing YouTube's progress bar.
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 190f, 590f, 1_050)))
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 280f, 585f, 1_100)))
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 280f, 585f, 1_150)))
-            // A press and hold on the video is still YouTube's: the page may speed up for it.
-            assertEquals(emptyList<Boolean>(), guards)
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 190f, 590f, 1_050)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 280f, 585f, 1_100)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 280f, 585f, 1_150)))
         }
     }
 
     @Test
     fun aSwipeBelowTheVideoOrWithoutAPlayerIsNotTheSwipes() {
         compose.activity.runOnUiThread {
-            val guards = mutableListOf<Boolean>()
-            val gestures = controller(PlayerWindowBrightness(), guards = guards)
+            val gestures = controller(PlayerWindowBrightness())
             val view = touchView()
             // YouTube's comments start under the player: scrolling there still scrolls.
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 750f, 0)))
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 500f, 60)))
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 100f, 500f, 120)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 750f, 0)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 500f, 60)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 100f, 500f, 120)))
             // No player on screen: inert.
-            val noPlayer = controller(PlayerWindowBrightness(), bottomPx = null, guards = guards)
-            assertFalse(noPlayer.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 600f, 1_000)))
-            assertFalse(noPlayer.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 400f, 1_060)))
-            assertFalse(noPlayer.onTouch(view, motion(MotionEvent.ACTION_UP, 100f, 400f, 1_120)))
-            assertEquals(emptyList<Boolean>(), guards)
+            val noPlayer = controller(PlayerWindowBrightness(), bottomPx = null)
+            assertEquals(PlayerTouchOutcome.PASS, noPlayer.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 600f, 1_000)))
+            assertEquals(PlayerTouchOutcome.PASS, noPlayer.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 400f, 1_060)))
+            assertEquals(PlayerTouchOutcome.PASS, noPlayer.onTouch(view, motion(MotionEvent.ACTION_UP, 100f, 400f, 1_120)))
         }
     }
 
     @Test
-    fun aSwipeLocksThePagesSpeedUntilTheFingerLifts() {
+    fun theFirstSwipeMoveTellsTheHostToEndThePagesTouch() {
         compose.activity.runOnUiThread {
-            val guards = mutableListOf<Boolean>()
-            val gestures = controller(PlayerWindowBrightness(), guards = guards)
+            val gestures = controller(PlayerWindowBrightness())
             val view = touchView()
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 300f, 700f, 0)))
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 500f, 50)))
-            assertTrue(guards.last())
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 300f, 100)))
-            // Every move of one swipe locks once.
-            assertEquals(1, guards.size)
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 300f, 300f, 150)))
-            assertEquals(listOf(true, false), guards)
-            // A second finger ends the swipe, and the page's speed, with the first touch.
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 300f, 700f, 1_000)))
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 500f, 1_050)))
-            assertTrue(guards.last())
-            gestures.onTouch(view, motion(MotionEvent.ACTION_POINTER_DOWN, 320f, 700f, 1_060))
-            assertFalse(guards.last())
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 300f, 700f, 0)))
+            assertEquals(PlayerTouchOutcome.TAKE_OVER, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 500f, 50)))
+            // The rest of the swipe is the player's, and the page gets nothing.
+            assertEquals(PlayerTouchOutcome.CONSUME, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 300f, 100)))
+            assertEquals(PlayerTouchOutcome.CONSUME, gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 300f, 300f, 150)))
+            // A second finger ends it, and the next touch starts over.
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 300f, 700f, 1_000)))
+            assertEquals(PlayerTouchOutcome.TAKE_OVER, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 500f, 1_050)))
+            assertEquals(PlayerTouchOutcome.CONSUME, gestures.onTouch(view, motion(MotionEvent.ACTION_POINTER_DOWN, 320f, 700f, 1_060)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 520f, 1_070)))
         }
     }
 
@@ -128,11 +114,11 @@ class PlayerGestureTouchTest {
                     },
                 )
             val view = touchView()
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 700f, 0)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 100f, 700f, 0)))
             // The move that passes the touch slop starts the swipe; the one after it moves the level.
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 500f, 50)))
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 300f, 100)))
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 100f, 300f, 150)))
+            assertEquals(PlayerTouchOutcome.TAKE_OVER, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 500f, 50)))
+            assertEquals(PlayerTouchOutcome.CONSUME, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 100f, 300f, 100)))
+            assertEquals(PlayerTouchOutcome.CONSUME, gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 100f, 300f, 150)))
 
             assertEquals(PlayerGestureSide.BRIGHTNESS, side)
             assertEquals(0.5f + 200f / videoBottom, level, 0.01f)
@@ -159,10 +145,10 @@ class PlayerGestureTouchTest {
                     },
                 )
             val view = touchView()
-            assertFalse(gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 300f, 700f, 0)))
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 500f, 50)))
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 300f, 100)))
-            assertTrue(gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 300f, 300f, 150)))
+            assertEquals(PlayerTouchOutcome.PASS, gestures.onTouch(view, motion(MotionEvent.ACTION_DOWN, 300f, 700f, 0)))
+            assertEquals(PlayerTouchOutcome.TAKE_OVER, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 500f, 50)))
+            assertEquals(PlayerTouchOutcome.CONSUME, gestures.onTouch(view, motion(MotionEvent.ACTION_MOVE, 300f, 300f, 100)))
+            assertEquals(PlayerTouchOutcome.CONSUME, gestures.onTouch(view, motion(MotionEvent.ACTION_UP, 300f, 300f, 150)))
             // 2/7 of the way up from silence.
             val expected = mediaVolumeForLevel(200f / videoBottom, max)
             assertEquals(PlayerGestureSide.VOLUME, side)

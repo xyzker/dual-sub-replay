@@ -55,9 +55,14 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   without `FLAG_SHOW_UI`; the app's own pill shows either level with its own icon (sun, speaker), never
   Android's volume panel. A tap, double tap, long press, progress-bar scrub, page scroll or subtitle-box
   drag never becomes a swipe, and the swipe only arms on a fresh player frame from the current poll on a
-  playable, non-Shorts page. Holding a finger on YouTube's player plays at 2x, and a swipe holds it there
-  too: `ui/PlayerSwipeScripts.kt` is installed before the player loads (one of the document-start scripts,
-  `https:` + `*.youtube.com` only), remembers the video's speed at the page's own touch start, and while
-  the app says a swipe is running drops the page's `playbackRate` writes, putting back the speed the touch
-  began with; it never sets a speed itself and lets go after 8 s at most. Settings → Playback's switch
-  (`player_swipes`, on by default) turns it off; the pill hides a second after the last change.
+  playable, non-Shorts page. YouTube's press and hold (a finger on the player plays at 2x) is turned off
+  by `ui/PlayerSwipeScripts.kt`, one of the document-start scripts (`https:` + `*.youtube.com` only) that
+  also runs after each page load: any touch on the page records the video's speed and keeps the page from
+  changing it for 2 s, with a `ratechange` fallback; the mobile web player arms its hold from its own
+  control layer (`player-controls-background`, not inside `#movie_player`), so a player-only filter
+  missed it. It never sets a speed itself, and YouTube's speed menu still works (its click lands after
+  the lift). The host that got the touch also ends the page's touch on `PlayerTouchOutcome.TAKE_OVER`,
+  because YouTube's release runs on `touchcancel` and otherwise stays on: the page WebView through its
+  own `dispatchTouchEvent`, the fullscreen frame by sending the cancel to Chromium's fullscreen video
+  view (its wrapper frame holds no page touch). Settings → Playback's switch (`player_swipes`, on by
+  default) turns the swipes off; the pill hides a second after the last change.

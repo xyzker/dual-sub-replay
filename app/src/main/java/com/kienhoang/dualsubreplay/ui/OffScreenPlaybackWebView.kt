@@ -28,9 +28,24 @@ internal class OffScreenPlaybackWebView(
 
     // The WebView provider can skip View's OnTouchListener and intercept, so record every touch here.
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (swipes?.onTouch(this, event) == true) return true
+        when (swipes?.onTouch(this, event)) {
+            PlayerTouchOutcome.CONSUME -> return true
+            PlayerTouchOutcome.TAKE_OVER -> {
+                cancelPageTouch(event)
+                return true
+            }
+            PlayerTouchOutcome.PASS, null -> Unit
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) recordPageTouch()
         return super.dispatchTouchEvent(event)
+    }
+
+    /** Ends the page's touch through the WebView's own dispatch, so it reaches the renderer. */
+    private fun cancelPageTouch(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        runCatching { super.dispatchTouchEvent(cancel) }
+        cancel.recycle()
     }
 }
 
@@ -52,7 +67,19 @@ internal class OffScreenPlaybackFrame(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (swipes?.onTouch(this, event) == true) return true
+        when (swipes?.onTouch(this, event)) {
+            PlayerTouchOutcome.CONSUME -> return true
+            PlayerTouchOutcome.TAKE_OVER -> {
+                // The page's touch went to Chromium's own fullscreen video view (the child here),
+                // not to a WebView of ours: that view is the one that must hear the cancel.
+                val cancel = MotionEvent.obtain(event)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                for (index in 0 until childCount) getChildAt(index).dispatchTouchEvent(cancel)
+                cancel.recycle()
+                return true
+            }
+            PlayerTouchOutcome.PASS, null -> Unit
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) recordPageTouch()
         return super.dispatchTouchEvent(event)
     }

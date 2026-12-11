@@ -66,11 +66,15 @@ YouTube's page in one WebView, and a vertical swipe there currently scrolls the 
   touch that is not a player swipe, so tapping the video, double tapping, long-pressing a link
   and scrubbing are untouched.
 - Page scripts and caption extraction are not modified; no `fetch` is added. One new page script
-  keeps the page's playback speed out of a swipe (`ui/PlayerSwipeScripts.kt`): it re-verifies the
-  executing origin (`https:` + `*.youtube.com`), is installed before the player loads, remembers
-  the video's speed at the page's own touch start, and while the app says a swipe is running drops
-  the page's `playbackRate` writes (YouTube's press and hold). It never sets a speed of its own and
-  lets go by itself after 8 s if the app's end never arrives.
+  turns off YouTube's press and hold (`ui/PlayerSwipeScripts.kt`): it re-verifies the executing
+  origin (`https:` + `*.youtube.com`), is installed before the player loads and again after a page
+  load (idempotent), and from a touch's start on the page it drops the page's `playbackRate` writes
+  for 2 s and puts back the speed the press started with. It never sets a fixed speed, and
+  YouTube's speed menu still works because its click lands after the finger lifts.
+- The host that received the touch ends the page's touch (`PlayerTouchOutcome.TAKE_OVER`), because
+  YouTube's hold releases on the page's `touchcancel` and otherwise stays on: the page WebView
+  sends it through its own dispatch, and the fullscreen frame sends it to the Chromium video view
+  that actually has the page's touch.
 - No permission is added to the manifest; brightness is `Window.attributes.screenBrightness` on
   the activity window and, in fullscreen, on its dialog window.
 - Strings: six new keys in every interface language (`AppLanguageTest`).
@@ -95,18 +99,18 @@ YouTube's page in one WebView, and a vertical swipe there currently scrolls the 
      themed pill that picks the brightness or the volume icon and value by `PlayerGestureSide`
      and hides itself a second after the last change. `applyMediaVolume` sets the stream without
      `FLAG_SHOW_UI` and answers the step it set, so the pill shows the level Android kept.
-2. `ui/PlayerSwipeScripts.kt` (new): `WEB_SWIPE_SPEED_GUARD_SCRIPT` (document start) and
-   `webSwipeSpeedGuardScript(active)`, plus `SwipePageScripts`, which reaches the page WebView the
-   swipe controller was built before. `PlayerGestureController` calls it (`onSwipeSpeedGuard`) when
-   a swipe takes the touch and when the finger lifts.
+2. `ui/PlayerSwipeScripts.kt` (new): `WEB_PRESS_HOLD_SPEED_GUARD_SCRIPT`, an always-on page rule
+   (no native plumbing): on a touch that starts on the player it keeps the video's speed for the
+   length of the press, so YouTube's hold finds the speed unchanged. A `ratechange` fallback puts
+   the speed back if a write still lands, and its 2x badge (`.ytp-speedmaster-overlay`) is hidden.
+   Installed with the other document-start scripts and again on `onPageFinished`.
 2. `ui/OffScreenPlaybackWebView.kt`: both hosts (the page WebView and the fullscreen frame) take
    an optional gesture controller and offer it every touch before their own dispatch.
 3. `ui/YouTubeBrowserScreen.kt`: `SingleYouTubePage` remembers the page's last player frame from
    the playback poll (fresh, unlike the kept `youtubePlayerFrame`), builds the inline controller
    (video bottom from that frame, only on a playable non-Shorts page) and the fullscreen
    controller (whole dialog), and registers the activity and dialog windows for brightness. It also
-   installs the speed guard script at document start and attaches `SwipePageScripts` to the page
-   WebView.
+   installs the press-and-hold guard at document start and after each page load.
 4. `ui/LearningPlayerRoot.kt`: draws `PlayerGestureHud` (brightness or volume, each with its own
    icon) beside the app and in the fullscreen overlay.
 5. `ui/SleepTimerRow.kt` (`PlaybackSettingsSection`), `ui/SettingsSearch.kt`,
@@ -123,9 +127,9 @@ YouTube's page in one WebView, and a vertical swipe there currently scrolls the 
 - [ ] The same on the right half sets the media volume to the matching step
       (`PlayerGesturesTest`, instrumented `PlayerGestureTouchTest`) and shows the volume pill with
       its own icon, not Android's panel (`PlayerGestureHudUiTest`).
-- [ ] A swipe locks the page's playback speed for its length and lets go when the finger lifts; a
-      tap or a sideways drag never locks it (`PlayerSwipeScriptsTest`, `PlayerGestureTouchTest`,
-      owner's phone for YouTube's own press and hold).
+- [ ] Holding a finger on the player never changes the playback speed, and YouTube's speed menu
+      still does; a tap anywhere else is untouched (`PressHoldSpeedGuardScriptTest`, the Node check
+      below, owner's phone).
 - [ ] A tap, a long press, a sideways drag and a drag that starts below the video are not
       consumed, so the page receives them (`PlayerGestureTouchTest`).
 - [ ] The gesture is inert on Shorts, on pages with no player, and with the setting off
@@ -140,7 +144,7 @@ YouTube's page in one WebView, and a vertical swipe there currently scrolls the 
 
 | Category | Command/scenario and expected result | Environment / applicability |
 | --- | --- | --- |
-| Unit tests | `.\gradlew.bat testDebugUnitTest --tests "com.kienhoang.dualsubreplay.ui.PlayerGesturesTest"`, `PlayerSwipeScriptsTest`, and `AppLanguageTest`, `SettingsSearchTest`, `SettingsTransferTest` | JVM, offline |
+| Unit tests | `.\gradlew.bat testDebugUnitTest --tests "com.kienhoang.dualsubreplay.ui.PlayerGesturesTest"`, `PressHoldSpeedGuardScriptTest`, and `AppLanguageTest`, `SettingsSearchTest`, `SettingsTransferTest` | JVM, offline |
 | Android lint/build | `.\gradlew.bat formatCheck complexityCheck lintDebug assembleDebug` | JVM, offline |
 | Managed-device/emulator | `PlayerGestureTouchTest`: swipe consumes, tap/sideways drag do not; window brightness changes; media volume step follows the level; the speed guard turns on and off with a swipe. `PlayerGestureHudUiTest`: brightness and volume pills | API 36 emulator |
 | Physical-device/manual | Owner on a phone: swipe both halves on a live portrait video, landscape and fullscreen; check scrolling, taps, the subtitle box drag, Shorts and the switch | Owner's phone, live YouTube |
@@ -161,10 +165,11 @@ YouTube's page in one WebView, and a vertical swipe there currently scrolls the 
   window while it exists; both windows are registered so leaving fullscreen keeps the level.
 - **Do Not Disturb.** Volume changes can be refused; the app ignores the refusal rather than
   crash, and the pill shows the level the phone reports keeping.
-- **YouTube's press and hold.** While a swipe runs the page may not change the video's speed, so a
-  speed change the app itself asks for in that same second (slow replay's restore, skip silence's
-  gap rate) is dropped; the next change puts the speed right, and the guard never sets a speed.
-  That is the price of never letting 2x into a swipe, and it is documented here on purpose.
+- **YouTube's press and hold.** YouTube's hold-2x is turned off on the player (owner request
+  2026-12-11), so a finger resting on the video no longer speeds it up. During those 2 s a speed the
+  app itself asks for (slow replay's restore, skip silence's gap rate) is dropped; the next change
+  puts the speed right, and the guard never sets a speed of its own. The press window exists
+  because the app takes swipes over, so the page may never see the finger lift.
 - **Multi-touch.** A second finger drops the gesture; the page gets no partial gesture, and the
   speed lock ends with it.
 
@@ -176,27 +181,37 @@ decides on. Merging publishes nothing.
 ## Implementation result
 
 - `ui/PlayerGestures.kt` (new): the `player_swipes` switch (`readPlayerSwipes`,
-  `rememberPlayerSwipesEnabled`), the pure helpers and the recognizer, `PlayerGestureController`,
+  `rememberPlayerSwipesEnabled`), the pure helpers and the recognizer, `PlayerGestureController`
+  (answers `PlayerTouchOutcome`: `PASS`, `CONSUME`, or `TAKE_OVER` once per swipe so the host ends
+  the page's touch),
   `PlayerWindowBrightness` (activity and fullscreen dialog windows; `Settings.System.SCREEN_BRIGHTNESS`
   as the first drag's start, 5 % floor), `applyMediaVolume`, and one pill (`PlayerGestureHud`) that
   shows the brightness (sun) or the volume (speaker) with its own icon and value.
-- `ui/PlayerSwipeScripts.kt` (new, owner request 2026-12-11): `WEB_SWIPE_SPEED_GUARD_SCRIPT`,
-  installed at document start on the video-site origins and active only on `https:` + `*.youtube.com`.
-  It remembers the video's `playbackRate` at the page's own `touchstart` and, while the app's swipe
-  guard is on, drops the page's rate writes on `HTMLMediaElement.prototype.playbackRate`; turning
-  it on first puts back the rate the touch started with (a hold that already fired is undone), and
-  it lets go by itself after 8 s. `webSwipeSpeedGuardScript(active)` turns it on/off, and
-  `SwipePageScripts` sends it to the page WebView the controller was built before.
+- `ui/PlayerSwipeScripts.kt` (new, owner request 2026-12-11): `WEB_PRESS_HOLD_SPEED_GUARD_SCRIPT`,
+  installed at document start on the video-site origins and active only on `https:` + `*.youtube.com`,
+  and evaluated again on `onPageFinished` (it installs once and answers true afterwards). It is
+  always on, with no native plumbing: **any** `touchstart` on the page records the video's rate and
+  opens a 2 s window (the mobile web player's hold starts from its own control layer,
+  `player-controls-background`, which is not inside `#movie_player` — a player-only check never
+  matched it on the owner's phone); while it is open, the patched
+  `HTMLMediaElement.prototype.playbackRate` setter drops writes, so YouTube's press and hold cannot
+  change the speed, and a `ratechange` fallback puts the recorded rate back if a write still lands.
+  A real lift (`touchend`) closes the window at once; a `touchcancel` does not, because that is the
+  app taking a swipe over with the finger still down. The 2x badge is hidden with a style rule. It
+  never sets a fixed speed, so YouTube's own speed menu (a click after the lift) still works.
 - `ui/OffScreenPlaybackWebView.kt`: both hosts offer each touch to the controller before their own
-  dispatch (`OffScreenPlaybackWebView`, and `OffScreenPlaybackFrame` whose `swipes` parameter is
-  placed before the trailing `keepPlaying` lambda so existing call sites keep compiling).
+  dispatch and act on `PlayerTouchOutcome`: `CONSUME` answers true, and `TAKE_OVER` first ends the
+  page's touch — the page WebView through `super.dispatchTouchEvent(cancel)` (the old direct
+  `onTouchEvent` call never reached the renderer), the fullscreen frame by dispatching the cancel to
+  its child, Chromium's own fullscreen video view (the wrapper frame has no page touch to cancel, so
+  the page never heard it there and YouTube's hold never released).
 - `ui/YouTubeBrowserScreen.kt`: `SingleYouTubePage` keeps the page's last URL and player frame from
   the playback poll (a fresh flow, separate from the kept `youtubePlayerFrame`), builds the inline and
   fullscreen controllers, and registers the activity window (`Context.playerActivity()`) and the
-  fullscreen dialog window. It installs the swipe speed guard with the other document-start scripts
-  and attaches `SwipePageScripts` to the page WebView; the fullscreen controller uses the same page
-  WebView for the guard, because the fullscreen video is the page's own element. `playerFrameBottomPx`
-  also refuses a frame taken in another view shape (a turn, split screen) instead of using a stale bottom.
+  fullscreen dialog window. It installs the press-and-hold guard with the other document-start scripts
+  and again in `onPageFinished`, so a skipped document-start script still lands; nothing in the
+  controller needed it. `playerFrameBottomPx` also refuses a frame taken in another view shape
+  (a turn, split screen) instead of using a stale bottom.
 - `ui/LearningPlayerRoot.kt`: the pill at the top of the player beside the app and centred in the
   fullscreen window, clear of the subtitle box at either end.
 - Settings: the switch in `PlaybackSettingsSection` (`ui/SleepTimerRow.kt`), `SearchableSetting.PLAYER_SWIPES`,
@@ -206,8 +221,14 @@ decides on. Merging publishes nothing.
   `settings_player_swipes_title`, `settings_player_swipes_description` in all nine `values*` folders.
 - Volume now has its own pill (speaker icon, the step Android kept) and `applyMediaVolume` no longer
   passes `FLAG_SHOW_UI`, so Android's panel does not appear (owner request 2026-12-11).
-- The speed guard is on for every swipe, both halves; a tap, a long press and a sideways drag never
-  turn it on, so YouTube's own press and hold still works outside a swipe.
+- The player's own boundaries hold: a swipe on the video starts only on a reported player frame;
+  the press-and-hold guard never runs outside YouTube's player.
+- Second owner pass (same day, after "it still triggers 2x"): the first version turned the guard on
+  from native `evaluateJavascript` when a swipe took over. That depended on the page call landing
+  before YouTube's 500 ms hold and did not stop it on the owner's phone, so the owner asked for the
+  simple thing instead: **the app does not offer the 2x hold at all**. The guard is now always on,
+  armed by the page's own `touchstart`, so it is in place before the player's first handler runs;
+  the native `onSwipeSpeedGuard`/`SwipePageScripts` plumbing is gone.
 - Deviations from the plan: `Display.getBrightnessInfo()` is not used. The `android.jar` on this
   machine's installed SDK lacks it, so the first drag starts from the legacy `SCREEN_BRIGHTNESS`
   setting (0..255, clamped); a device that reports a wider range instead starts at the top on the
@@ -230,17 +251,32 @@ was invoked directly: `java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wra
 | `lintDebug` | Ran: no new findings (the only warning in the report is the existing `RequiresFeature` one). |
 | `assembleDebug`, `assembleDebugAndroidTest` | Ran: both APKs build, so the new instrumented tests compile. |
 | `PlayerGestureTouchTest`, `PlayerGestureHudUiTest` | Compiled, **not run**: this machine has no emulator image or attached device. Behaviour (brightness level on the window, volume step, tap/sideways passthrough, guard on/off, brightness and volume pills) is unverified on a device. |
-| Owner phone / live YouTube | Not run here. Real-page behaviour (YouTube's own gestures, ads, Shorts, landscape, fullscreen) still needs the owner or an emulator. The owner reported the press-and-hold 2x during a volume swipe on the phone; the speed guard is the fix and needs the owner's phone to confirm. |
+| Owner phone / live YouTube | The owner confirmed the fix on the phone. The investigation and the device runs are below. |
+
+Third pass (same day, adb on the owner's phone — Xiaomi `23013RK75C`, Android 15, live
+m.youtube.com watch page):
+
+| Check | Result |
+| --- | --- |
+| Root cause of the persisting 2x | Two bugs, both reproduced with real `adb shell input motionevent` gestures: (1) the guard's `touchstart` filter only matched `#movie_player`/`.html5-video-player`/`video`, but the mobile web player arms its hold from its own overlay `player-controls-background` (`ytm-custom-control`, outside `#movie_player`), so the guard never armed; (2) the app's `ACTION_CANCEL` never reached the page — the fullscreen host sent it to the wrapper `FrameLayout` and the WebView host called `onTouchEvent` directly, so YouTube's `_.wB` release never ran and `body.prevent-highlights` plus `playbackRate` stayed after the swipe. |
+| YouTube's own code (read from the live page) | mweb: `speedmaster_touch_activation_ms` 500 ms, `speedmaster_playback_rate` 2, cancels only when the page sees the finger move more than `speedmaster_cancellation_movement_dp` (10 dp) — the app eats every move past its 8 dp slop, so the page cannot cancel it by itself. The write is `video.playbackRate = 2` through the player's `setPlaybackRate`. |
+| Fixed build on the phone, YouTube fullscreen layout | Ran `adb shell input motionevent DOWN … 0.8 s … MOVE … UP` on the right half: `touchstart` armed the guard (until +2000 ms), `contextmenu` + YouTube's `write 2` attempt at +493 ms was dropped, `video.playbackRate` stayed **1**, the page got `pointercancel`/`touchcancel`, `body.prevent-highlights` cleared. Repeated with a slow press: still 1×. |
+| Swipe still adjusts volume | `STREAM_MUSIC` 28 → 54 of 150 on an upward swipe, 54 → 23 on a downward one; the app's pill shows the step. |
+| Taps still reach the page | A tap logs `pointerdown`/`touchstart` → `pointerup`/`touchend` → `click`; `touchend` closes the guard window before the `click`, so YouTube's speed menu and video taps are unaffected. |
+| Inline (portrait) player | Same guard arming and a delivered `touchcancel`; no rate write at all. |
+| `formatCheck`, `complexityCheck`, `lintDebug`, `assembleDebug`, `assembleDebugAndroidTest` | Ran: pass. |
+| `testDebugUnitTest` | Ran: 1,804 tests, only the 3 pre-existing `GermanGrammarEvalTest` CRLF failures above. `PressHoldSpeedGuardScriptTest`, `PlayerGesturesTest`, `AppLanguageTest`, `SettingsSearchTest` pass. |
+| `PlayerGestureTouchTest`, `PlayerGestureHudUiTest` | Updated to `PlayerTouchOutcome`; compiled, not run here (the device run above covers the behaviour by hand). |
 
 Later run (same day, after the owner's update about the volume pill and the 2x):
 
 | Check | Result |
 | --- | --- |
-| `testDebugUnitTest` (targeted: `PlayerSwipeScriptsTest`, `PlayerGesturesTest`, `AppLanguageTest`, `SettingsSearchTest`, `PlaybackArchitectureTest`) | Ran: 53 tests, all pass (one `PlayerSwipeScriptsTest` assertion failed first and was corrected with the script restructure). |
+| `testDebugUnitTest` (targeted: `PressHoldSpeedGuardScriptTest`, `PlayerGesturesTest`, `AppLanguageTest`, `SettingsSearchTest`, `PlaybackArchitectureTest`) | Ran: all pass after the second pass (the first script version was replaced). |
 | `formatCheck` | Ran: passes after reformatting the two new `Player…` main files. |
 | `complexityCheck` (detekt) | Ran: passes. |
 | `assembleDebugAndroidTest`, `lintDebug` | Ran: build and lint pass; both new instrumented tests compile. |
-| Phone test of the speed guard | **Not run**: needs a device with live YouTube. The guard's JS was not executed here, so whether YouTube's hold ends quietly or still flashes its 2x message while the speed holds is unverified. |
+| Phone test of the speed guard | First version **failed** on the owner's phone (2x still fired). The second version is always on and page-armed; **not yet verified on a phone**. The generated script was checked in Node against a small DOM stand-in (`/tmp/guard_test.js`, not committed): the press write is dropped, the app's cancel keeps the window open, the lift lets YouTube's speed menu through, a bypassing write is restored, a touch outside the player is untouched, and the window expires. |
 
 Remaining criteria are the device rows above; CI's managed-device job runs the two instrumented
 tests.

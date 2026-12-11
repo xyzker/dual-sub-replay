@@ -73,6 +73,18 @@ private const val SCREEN_BRIGHTNESS_FALLBACK = 128
 
 internal enum class PlayerGestureSide { BRIGHTNESS, VOLUME }
 
+/** What the host view must do with a touch a [PlayerGestureController] was offered. */
+internal enum class PlayerTouchOutcome {
+    /** Not a swipe: the page takes the event as it always did. */
+    PASS,
+
+    /** The swipe owns this event: the host answers true and gives the page nothing. */
+    CONSUME,
+
+    /** The swipe just took the touch over: end the page's touch, then answer true. */
+    TAKE_OVER,
+}
+
 /** What a page's last poll saw of itself: its address and, when it shows one, its player's frame. */
 internal data class PlayerSwipePage(
     val url: String,
@@ -284,8 +296,6 @@ internal class PlayerGestureController(
     private val videoBottomPx: (View) -> Float? = { it.height.toFloat() },
     /** Called with each new level, to show it. */
     private val onLevel: (PlayerGestureSide, Float) -> Unit = ::showPlayerGestureHud,
-    /** Called when a swipe takes the touch (true) and when it lets go (false), to keep the page's speed. */
-    private val onSwipeSpeedGuard: (Boolean) -> Unit = {},
 ) {
     private val touchSlopPx = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -297,11 +307,11 @@ internal class PlayerGestureController(
     // Between a DOWN on the video and its end: a second finger or a DOWN outside the video turns it off.
     private var watching = false
 
-    /** True when the page must not see this event: the swipe is the player's from here. */
+    /** What the host that holds the video does with this event (`PlayerTouchOutcome`). */
     fun onTouch(
         view: View,
         event: MotionEvent,
-    ): Boolean =
+    ): PlayerTouchOutcome =
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> down(view, event)
             MotionEvent.ACTION_MOVE -> move(view, event)
@@ -310,36 +320,35 @@ internal class PlayerGestureController(
             MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_POINTER_UP,
             -> end()
-            else -> false
+            else -> PlayerTouchOutcome.PASS
         }
 
     private fun down(
         view: View,
         event: MotionEvent,
-    ): Boolean {
-        // A previous touch whose end the view never saw must not keep the page's speed locked.
-        releaseSwipe()
+    ): PlayerTouchOutcome {
         recognizer.reset()
+        tookOver = false
         watching = false
-        val bottom = videoBottomPx(view)?.takeIf { it.isFinite() && it > 0f } ?: return false
-        if (event.y < 0f || event.y > bottom) return false
+        val bottom = videoBottomPx(view)?.takeIf { it.isFinite() && it > 0f } ?: return PlayerTouchOutcome.PASS
+        if (event.y < 0f || event.y > bottom) return PlayerTouchOutcome.PASS
         rangePx = bottom
         recognizer.down(event.x, event.y, view.width.toFloat())
         watching = true
-        return false
+        return PlayerTouchOutcome.PASS
     }
 
     private fun move(
         view: View,
         event: MotionEvent,
-    ): Boolean {
-        if (!watching || !recognizer.isSwipe(event.x, event.y)) return false
+    ): PlayerTouchOutcome {
+        if (!watching || !recognizer.isSwipe(event.x, event.y)) return PlayerTouchOutcome.PASS
+        var outcome = PlayerTouchOutcome.CONSUME
         if (!tookOver) {
             tookOver = true
-            // The page sees the finger as still down, which is its press and hold (2x): lock the
-            // speed first, then end its touch so its pressed link or scroll lets go.
-            onSwipeSpeedGuard(true)
-            cancelPageTouch(view, event)
+            // The page had this touch from its start: it must end there, or its pressed state and
+            // its press-and-hold stay on (the host knows which view the page's touch belongs to).
+            outcome = PlayerTouchOutcome.TAKE_OVER
             startLevel = levelNow(view, recognizer.side)
         }
         val level = draggedLevel(startLevel, recognizer.upwardPx(event.y), rangePx)
@@ -347,22 +356,15 @@ internal class PlayerGestureController(
             PlayerGestureSide.BRIGHTNESS -> onLevel(PlayerGestureSide.BRIGHTNESS, brightness.apply(level))
             PlayerGestureSide.VOLUME -> applyMediaVolume(audio, level)?.let { onLevel(PlayerGestureSide.VOLUME, it) }
         }
-        return true
+        return outcome
     }
 
-    private fun end(): Boolean {
+    private fun end(): PlayerTouchOutcome {
         val consumed = tookOver
-        releaseSwipe()
+        tookOver = false
         watching = false
         recognizer.reset()
-        return consumed
-    }
-
-    /** Lets the page's speed be its own again after a swipe. */
-    private fun releaseSwipe() {
-        if (!tookOver) return
-        tookOver = false
-        onSwipeSpeedGuard(false)
+        return if (consumed) PlayerTouchOutcome.CONSUME else PlayerTouchOutcome.PASS
     }
 
     private fun levelNow(
@@ -379,13 +381,17 @@ internal class PlayerGestureController(
         }
 }
 
-private fun cancelPageTouch(
+/**
+ * Ends the page's own touch: the event a parent sends when a child loses the rest of a gesture.
+ * The view that gave the page the DOWN must be the one told, so the page gets its touchcancel.
+ */
+internal fun cancelViewTouch(
     view: View,
     event: MotionEvent,
 ) {
     val cancel = MotionEvent.obtain(event)
     cancel.action = MotionEvent.ACTION_CANCEL
-    runCatching { view.onTouchEvent(cancel) }
+    runCatching { view.dispatchTouchEvent(cancel) }
     cancel.recycle()
 }
 

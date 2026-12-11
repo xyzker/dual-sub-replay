@@ -1,36 +1,29 @@
 package com.kienhoang.dualsubreplay.ui
 
-import android.webkit.WebView
-
 /**
- * YouTube plays a video at 2x while a finger holds its player (press and hold). A brightness or
- * volume swipe keeps the finger on the video for longer than that, and the page never learns the
- * finger went on to swipe, so its hold fires and the speed stays changed. These scripts give the
- * app a way to keep the speed where it was for the length of a swipe
- * (docs/specs/2026-12-11-player-brightness-and-volume-swipes.md).
+ * YouTube plays a video at 2x while a finger holds its player ("press and hold"), which fights the
+ * brightness and volume swipes that keep the finger on the video (owner request 2026-12-11). The
+ * app does not offer that gesture: this page script, installed before the player loads, remembers
+ * the speed when a finger presses the player and keeps the page from changing it for the length of
+ * the press, so the hold finds the speed as it was. Nothing else changes: YouTube's own speed menu
+ * is a tap, whose click lands after the finger lifts, and the app's slow replay, skip silence and
+ * assistant speed writes pass outside a press.
  */
-internal const val SWIPE_SPEED_GUARD_KEY = "__dualSubSwipeSpeedGuard"
-
-/** A guard the app never ended (a lost touch, a page leaving fullscreen) lets go after this long. */
-internal const val SWIPE_SPEED_GUARD_MAX_MS = 8_000L
-
-/**
- * Installed before the player loads. It remembers the video's speed whenever a finger touches the
- * page and, while the app's swipe guard is on, drops the page's speed changes; YouTube's hold then
- * finds the speed as it was instead of starting 2x. Any other write (YouTube's own speed menu, the
- * app's slow replay and assistant) passes through because the guard is off outside a swipe.
- */
-internal val WEB_SWIPE_SPEED_GUARD_SCRIPT: String =
+internal val WEB_PRESS_HOLD_SPEED_GUARD_SCRIPT: String =
     """
     (function() {
       const host = window.location.hostname.toLowerCase().replace(/\.$/, '');
       if (window.location.protocol !== 'https:' ||
           !(host === 'youtube.com' || host.endsWith('.youtube.com'))) return false;
-      const key = '$SWIPE_SPEED_GUARD_KEY';
+      const key = '__dualSubPressHoldSpeed';
       let guard = window[key];
-      // The speed to keep (recorded at the page's own touch start), and whether a swipe holds it.
-      if (!guard) guard = window[key] = { active: false, until: 0, rate: null, installed: false };
+      if (!guard) guard = window[key] = { installed: false, until: 0, rate: null };
       if (guard.installed) return true;
+      guard.installed = true;
+      // Longer than YouTube's press and hold delay, and short enough that a lost finger end
+      // (the app takes swipes over, so the page never sees that lift) cannot lock the speed for long.
+      const guardMs = 2000;
+      const active = function() { return performance.now() < guard.until; };
       const descriptor = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'playbackRate');
       if (!descriptor || !descriptor.get || !descriptor.set) return false;
       Object.defineProperty(HTMLMediaElement.prototype, 'playbackRate', {
@@ -38,67 +31,41 @@ internal val WEB_SWIPE_SPEED_GUARD_SCRIPT: String =
         enumerable: descriptor.enumerable,
         get: function() { return descriptor.get.call(this); },
         set: function(value) {
-          const current = window[key];
-          // A player swipe is the app's gesture from here: the page's hold must not change the speed.
-          if (current && current.active && performance.now() < current.until) return;
+          // The player's press and hold is not the app's gesture: it must not change the speed.
+          if (active()) return;
           descriptor.set.call(this, value);
         }
       });
-      // The speed before the hold started, kept per touch, so a hold that was already on when the
-      // swipe began is undone instead of staying at 2x.
       document.addEventListener('touchstart', function() {
+        // Any touch on the page: the mobile web player arms its hold from its own control layer,
+        // which is not inside the video's container, and a touch elsewhere lasts too short to matter.
         const video = document.querySelector('video');
         const rate = video && video.playbackRate;
-        if (typeof rate === 'number' && rate > 0) window[key].rate = rate;
+        if (typeof rate === 'number' && rate > 0) guard.rate = rate;
+        guard.until = performance.now() + guardMs;
       }, true);
-      guard.installed = true;
+      // A real lift ends the press. A touchcancel does not: that is the app taking a swipe over,
+      // and the finger stays on the video, so the wait above has to cover the hold.
+      document.addEventListener('touchend', function() {
+        guard.until = 0;
+      }, true);
+      // A speed that still lands (a saved setter, an ad switch) goes back to the speed before the press.
+      document.addEventListener('ratechange', function(event) {
+        const video = event.target;
+        const rate = guard.rate;
+        if (!active() || !video || typeof rate !== 'number' || !(rate > 0) || video.playbackRate === rate) return;
+        descriptor.set.call(video, rate);
+      }, true);
+      // The 2x badge belongs to the same gesture; the app does not show it either.
+      const style = document.createElement('style');
+      style.textContent = '.ytp-speedmaster-overlay { display: none !important; }';
+      const addStyle = function() {
+        const root = document.head || document.documentElement;
+        if (!root) return false;
+        if (!style.isConnected) root.appendChild(style);
+        return true;
+      };
+      if (!addStyle()) document.addEventListener('DOMContentLoaded', addStyle, { once: true });
       return true;
     })();
     """.trimIndent()
-
-/**
- * Turns the guard on for the swipe that just took over, or off when the finger lifts. Turning it on
- * puts back the speed the page held before the touch, then keeps the page from changing it again.
- */
-internal fun webSwipeSpeedGuardScript(active: Boolean): String {
-    val body =
-        if (active) {
-            """
-            guard.active = false;
-            const video = document.querySelector('video');
-            const rate = typeof guard.rate === 'number' ? guard.rate : (video && video.playbackRate);
-            if (video && typeof rate === 'number' && rate > 0) video.playbackRate = rate;
-            guard.active = true;
-            guard.until = performance.now() + $SWIPE_SPEED_GUARD_MAX_MS;
-            """.trimIndent()
-        } else {
-            "guard.active = false;"
-        }
-    return """
-        (function() {
-          const host = window.location.hostname.toLowerCase().replace(/\.$/, '');
-          if (window.location.protocol !== 'https:' ||
-              !(host === 'youtube.com' || host.endsWith('.youtube.com'))) return false;
-          const guard = window['$SWIPE_SPEED_GUARD_KEY'];
-          if (!guard) return false;
-          $body
-          return true;
-        })();
-        """.trimIndent()
-}
-
-/**
- * Reaches the page a swipe controller was built before: the controller is the page's view's own,
- * and the view can only be made after the controller exists. Touches call it on the main thread.
- */
-internal class SwipePageScripts {
-    private var webView: WebView? = null
-
-    fun attach(view: WebView?) {
-        webView = view
-    }
-
-    fun setSpeedGuard(active: Boolean) {
-        webView?.evaluateJavascript(webSwipeSpeedGuardScript(active), null)
-    }
-}
