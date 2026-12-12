@@ -1,5 +1,8 @@
 # AGENTS.md
 
+- install app: adb install -r app/build/outputs/apk/debug/app-debug.apk 2>&1
+- can use adb to test android phone
+
 ## Project
 
 Android app (`:app`, package `com.kienhoang.dualsubreplay`) with a separate test-only `:benchmark` module: Kotlin, Jetpack Compose / Material 3 and the Android Gradle Plugin (versions in the root `build.gradle.kts`, raised monthly by Dependabot), committed Gradle wrapper (no local Gradle needed), JDK 17, compile SDK 37.2, target SDK 36, minSdk 26.
