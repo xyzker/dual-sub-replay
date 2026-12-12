@@ -30,8 +30,8 @@ import kotlin.math.abs
 
 /**
  * lion737's #81 requests of 2026-12-03/04: Listen first play counts and ↻ / ▶ on the subtitle box; the
- * owner's report of the same day: Listening practice dots on the box and in fullscreen. 2026-12-07: ⏮ / ⏭
- * stay while waiting for the next caption, and Listen first can pause after a line's last play.
+ * owner's report of the same day: Listening practice dots on the box and in fullscreen. 2026-12-07:
+ * Listen first can pause after a line's last play. 2026-12-12: the box (and ⏮ / ⏭) go between lines.
  */
 class ListenPlaysAndLineButtonsUiTest {
     @get:Rule
@@ -126,42 +126,6 @@ class ListenPlaysAndLineButtonsUiTest {
         assertTrue(abs(previousCenter - (screen.top.value + screen.bottom.value) / 2f) < 32f)
         composeRule.waitForIdle()
         saveUiEvidence("overlay-previous-and-next-buttons", composeRule.onRoot().captureToImage())
-        composeRule.onNodeWithTag("overlay_previous_line").performClick()
-        composeRule.onNodeWithTag("overlay_next_line").performClick()
-        assertEquals(1, previous)
-        assertEquals(1, nexts)
-    }
-
-    @Test
-    fun theBoxKeepsPreviousAndNextWhileWaitingForTheNextCaption() {
-        var previous = 0
-        var nexts = 0
-        composeRule.setContent {
-            DualSubTheme {
-                Box(Modifier.fillMaxSize()) {
-                    LearningSubtitleOverlay(
-                        content =
-                            LearningOverlayContent(
-                                originalText = null,
-                                translatedText = null,
-                                statusText = "Waiting for the next caption…",
-                                betweenLines = true,
-                            ),
-                        fontScale = 1f,
-                        onSettings = {},
-                        onClose = {},
-                    )
-                    OverlayLineButtonsLayer(
-                        lineButtons = OverlayLineButtons(onPrevious = { previous++ }, onNext = { nexts++ }),
-                        backgroundColor = Color.Black,
-                    )
-                }
-            }
-        }
-        composeRule.onNodeWithTag("overlay_previous_line").assertIsDisplayed()
-        composeRule.onNodeWithTag("overlay_next_line").assertIsDisplayed()
-        composeRule.waitForIdle()
-        saveUiEvidence("overlay-buttons-between-lines", composeRule.onRoot().captureToImage())
         composeRule.onNodeWithTag("overlay_previous_line").performClick()
         composeRule.onNodeWithTag("overlay_next_line").performClick()
         assertEquals(1, previous)

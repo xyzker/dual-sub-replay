@@ -37,8 +37,10 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   owner tried it without one. ⏮ and ⏭ are circular buttons at the middle of the screen's
   left and right edges, not inside the box; they show after a page or subtitle-box touch
   for 3 s (`youtubePageTouchAt`) or while YouTube's player controls are visible
-  (`overlayLineButtonsVisible`). New-word
-  and saved-word marks are colored underlines drawn over the subtitle text, never
+  (`overlayLineButtonsVisible`). Since 2026-12-12 they show only while a line is on the box:
+  between lines the box and both edge buttons disappear, and only a loading, error or
+  no-captions status keeps a box ([spec](../../specs/2026-12-12-hide-youtube-prev-next-and-between-line-box.md)).
+  New-word and saved-word marks are colored underlines drawn over the subtitle text, never
   per-word background spans.
 - Transcript panel and fullscreen box taps (owner request 2026-12-11, [spec](../../specs/2026-12-11-fullscreen-tap-and-transcript-follow.md)):
   a tap on the fullscreen box never opens its settings or close buttons and never resizes it;
@@ -47,6 +49,13 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   the playing row is on screen again or they tap the "Now playing" pill; playback does not
   pull it back after the pill's 2 s browsing time.
 - Main-frame navigation goes through `classifyMainFrameUrl` → `YOUTUBE_WEB` (embed) / `GOOGLE_SIGN_IN` (embed during sign-in flow; while it runs, only Google's own hosts such as country domains and gstatic stay inside, `isGoogleSignInStepUrl`, and other pages go to the browser) / `OPEN_EXTERNAL` (browser) / `BLOCK`. JS snapshot/replay scripts must keep re-verifying the executing origin (`https:` + `*.youtube.com`); including asynchronous callbacks, and `PlaybackArchitectureTest` asserts the literal script text. Sign-in pages are a distinct navigation case, not permission to run playback scripts on arbitrary origins.
+- YouTube's Previous video and Next video buttons in its player are hidden (owner request
+  2026-12-12, [spec](../../specs/2026-12-12-hide-youtube-prev-next-and-between-line-box.md)):
+  `ui/YouTubeWebScripts.kt`'s `WEB_HIDE_PREV_NEXT_VIDEO_SCRIPT` adds one style at document start
+  and after each page load, after the YouTube origin check, covering the mobile player's
+  `.player-middle-controls-prev-next-button` and newer mobile buttons beside play/pause and the
+  desktop `.ytp-prev-button` / `.ytp-next-button`. Play/pause, seek, captions, settings and
+  fullscreen are untouched; the app's own ⏮ / ⏭ line buttons are not part of this rule.
 - Brightness and volume swipes (owner request 2026-12-11, [spec](../../specs/2026-12-11-player-brightness-and-volume-swipes.md)):
   `ui/PlayerGestures.kt` reads the touches the page already gets (`OffScreenPlaybackWebView.dispatchTouchEvent`,
   and `OffScreenPlaybackFrame` for the fullscreen dialog) and takes only a clear up/down swipe that starts

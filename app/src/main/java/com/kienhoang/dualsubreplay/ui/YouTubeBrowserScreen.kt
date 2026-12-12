@@ -594,6 +594,7 @@ internal fun SingleYouTubePage(
                 // Before the page player loads, so its caption downloads are kept for the full transcript.
                 WebViewCompat.addDocumentStartJavaScript(this, WEB_CAPTION_CAPTURE_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
                 WebViewCompat.addDocumentStartJavaScript(this, WEB_HIDE_OPEN_APP_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
+                WebViewCompat.addDocumentStartJavaScript(this, WEB_HIDE_PREV_NEXT_VIDEO_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
                 // YouTube's press and hold (2x) fights the swipes; the app does not offer it.
                 WebViewCompat.addDocumentStartJavaScript(this, WEB_PRESS_HOLD_SPEED_GUARD_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
             }
@@ -689,6 +690,7 @@ internal fun SingleYouTubePage(
                     if (url?.let(::isYouTubeWebUrl) == true) {
                         cookies.flush()
                         view.evaluateJavascript(WEB_HIDE_OPEN_APP_SCRIPT, null)
+                        view.evaluateJavascript(WEB_HIDE_PREV_NEXT_VIDEO_SCRIPT, null)
                         // Also after the page loads, in case the document-start script was skipped.
                         view.evaluateJavascript(WEB_PRESS_HOLD_SPEED_GUARD_SCRIPT, null)
                         view.evaluateJavascript(webCaptionTrackSyncScript(currentCaptionTrackTarget), null)

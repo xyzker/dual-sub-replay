@@ -11,6 +11,7 @@ import org.json.JSONTokener
 
 internal const val YOUTUBE_CAPTION_STYLE_ID = "dual-sub-hide-youtube-captions"
 internal const val YOUTUBE_OPEN_APP_STYLE_ID = "dual-sub-hide-youtube-open-app"
+internal const val YOUTUBE_PREV_NEXT_STYLE_ID = "dual-sub-hide-youtube-prev-next"
 internal const val LIVE_CAPTION_CAPTURE_STATE_KEY = "__dualSubLiveCaptionV1"
 internal const val MAX_LIVE_CAPTION_TEXT_LENGTH = 4_096
 internal const val CAPTION_TRACK_SYNC_STATE_KEY = "__dualSubCaptionTrackV1"
@@ -594,6 +595,52 @@ internal val WEB_HIDE_OPEN_APP_SCRIPT: String =
         const style = document.createElement('style');
         style.id = '$YOUTUBE_OPEN_APP_STYLE_ID';
         style.textContent = ${JSONObject.quote(YOUTUBE_OPEN_APP_CSS)};
+        root.appendChild(style);
+        return true;
+      };
+      if (add()) return true;
+      const observer = new MutationObserver(function() { if (add()) observer.disconnect(); });
+      observer.observe(document, { childList: true });
+      return true;
+    })();
+    """.trimIndent()
+
+/**
+ * YouTube's player buttons that jump to the previous or next video, which it puts beside the play
+ * button and often lands on a recommendation. A learner watching one video should not leave it by
+ * a mistap, so the app hides only those two buttons. The classes are YouTube's own: the mobile
+ * player uses `player-middle-controls-prev-next-button`, the desktop one `ytp-prev-button` and
+ * `ytp-next-button`; the `aria-label` rule covers a newer mobile player that draws them as plain
+ * buttons. Play/pause, seek, captions, settings and fullscreen are untouched.
+ */
+internal val YOUTUBE_PREV_NEXT_VIDEO_CSS: String =
+    listOf(
+        ".player-middle-controls-prev-next-button",
+        ".player-controls-middle-core-buttons > button[aria-label='Previous video']",
+        ".player-controls-middle-core-buttons > button[aria-label='Next video']",
+        ".ytp-prev-button",
+        ".ytp-next-button",
+    ).joinToString(", ") + " { display: none !important; }"
+
+/**
+ * Hides YouTube's Previous video and Next video buttons in the player (owner request 2026-12-12).
+ * A style rule, so it also covers buttons YouTube draws after a page has loaded, and added at
+ * document start and again when a page finishes loading. It only adds one style element: no
+ * request, click or YouTube setting changes.
+ */
+internal val WEB_HIDE_PREV_NEXT_VIDEO_SCRIPT: String =
+    """
+    (function() {
+      const host = window.location.hostname.toLowerCase().replace(/\.$/, '');
+      if (window.location.protocol !== 'https:' ||
+          !(host === 'youtube.com' || host.endsWith('.youtube.com'))) return false;
+      const add = function() {
+        if (document.getElementById('$YOUTUBE_PREV_NEXT_STYLE_ID')) return true;
+        const root = document.head || document.documentElement;
+        if (!root) return false;
+        const style = document.createElement('style');
+        style.id = '$YOUTUBE_PREV_NEXT_STYLE_ID';
+        style.textContent = ${JSONObject.quote(YOUTUBE_PREV_NEXT_VIDEO_CSS)};
         root.appendChild(style);
         return true;
       };

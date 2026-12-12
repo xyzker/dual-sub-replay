@@ -99,8 +99,8 @@ class LearningPlayerRootTest {
     }
 
     @Test
-    fun betweenTwoLinesTheBoxKeepsItsPreviousAndNextButtons() {
-        val waiting =
+    fun betweenTwoLinesTheBoxDisappearsAndOnlyAStatusKeepsOne() {
+        val betweenLines =
             learningOverlayContent(
                 DualSubUiState(
                     activeVideoId = "dQw4w9WgXcQ",
@@ -108,9 +108,8 @@ class LearningPlayerRootTest {
                     currentIndex = -1,
                 ),
                 TestUiStrings,
-            )!!
-        assertEquals(TestUiStrings.get(R.string.player_waiting_next_caption), waiting.statusText)
-        assertTrue(waiting.hasLineButtons())
+            )
+        assertNull(betweenLines)
         val loading =
             learningOverlayContent(DualSubUiState(activeVideoId = "dQw4w9WgXcQ", statusMessage = "Loading captions…"), TestUiStrings)!!
         assertFalse(loading.hasLineButtons())

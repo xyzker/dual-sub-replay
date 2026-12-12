@@ -387,16 +387,6 @@ class StudyPlaybackTest {
     }
 
     @Test
-    fun betweenLinesTheBoxButtonsPlayTheLineJustHeardAndTheNextOne() {
-        val gap = lines[0].endMs + 1
-        assertEquals(lines[0], lineBeforeTime(lines, gap))
-        assertEquals(lines[1], lineAfterTime(lines.reversed(), gap))
-        assertEquals(null, lineBeforeTime(lines, lines[0].startMs - 1))
-        assertEquals(lines[0], lineAfterTime(lines, lines[0].startMs - 1))
-        assertEquals(null, lineAfterTime(lines, lines[2].startMs))
-    }
-
-    @Test
     fun theBoxNextButtonPlaysTheLineStartingAfterTheShownOne() {
         assertEquals(lines[1], lineAfter(lines, lines[0]))
         assertEquals(lines[2], lineAfter(lines.reversed(), lines[1]))

@@ -658,24 +658,12 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
         if (overlayStudySettings.overlayLineButtons) {
             OverlayLineButtons(
                 onPrevious = {
-                    val line = overlayContent?.segment
-                    val target =
-                        if (line != null) {
-                            lineBefore(state.segments, line)
-                        } else {
-                            lineBeforeTime(state.segments, viewModel.playbackTimeMs())
-                        }
+                    val target = overlayContent?.segment?.let { lineBefore(state.segments, it) }
                     // Paused stays paused: the button moves the line without starting the video.
                     target?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f, play = !state.playbackPaused) }
                 },
                 onNext = {
-                    val line = overlayContent?.segment
-                    val target =
-                        if (line != null) {
-                            lineAfter(state.segments, line)
-                        } else {
-                            lineAfterTime(state.segments, viewModel.playbackTimeMs())
-                        }
+                    val target = overlayContent?.segment?.let { lineAfter(state.segments, it) }
                     target?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f, play = !state.playbackPaused) }
                 },
             )
@@ -708,15 +696,16 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
         // The brightness or volume a swipe set (PlayerGestures.kt); fullscreen is its own window.
         // Centred, so it stays clear of the subtitle box, which sits near the top or the bottom.
         PlayerGestureHud(Modifier.align(Alignment.Center))
-        if (!youtubeDialogVisible && overlayContent != null && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
-            if (state.subtitlesClosedByUser || overlayContent.isEmpty()) {
+        if (!youtubeDialogVisible && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
+            // The bubble stays between lines, like the box did before they went away.
+            if (state.subtitlesClosedByUser || overlayContent?.isEmpty() == true) {
                 MovableSubtitleFab(
                     onClick = ::reopenSubtitlesFromBubble,
                     modifier = Modifier.fillMaxSize(),
                     autoDimAfterMillis = 1_000L,
                     isFullscreen = true,
                 )
-            } else {
+            } else if (overlayContent != null) {
                 LearningSubtitleOverlay(
                     content = overlayContent,
                     fontScale = state.fontScale,
@@ -815,7 +804,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                 if (videoOverlayShown && state.subtitlesClosedByUser) {
                     // Closed earlier (often in fullscreen): the box stays closed until the bubble is tapped.
                     // Fullscreen draws its own bubble above this window.
-                    if (overlayContent != null && !youtubeFullscreen) {
+                    if (!youtubeFullscreen) {
                         MovableSubtitleFab(onClick = ::reopenSubtitlesFromBubble, modifier = Modifier.fillMaxSize())
                     }
                 } else if (videoOverlayShown) {

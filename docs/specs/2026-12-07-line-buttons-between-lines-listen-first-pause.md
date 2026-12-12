@@ -4,6 +4,11 @@
 
 Implemented. Waiting on the owner's pick and phone test (card posted 2026-12-07).
 
+**Superseded in part, 2026-12-12:** the owner chose to hide the subtitle box between lines,
+so the waiting box and its between-lines ⏮ / ⏭ are gone
+([2026-12-12 spec](2026-12-12-hide-youtube-prev-next-and-between-line-box.md)). The
+Listen first pause-after-the-last-play behavior in this spec still stands.
+
 ## Context / problem
 
 lion737's replies on Discussion #81 (2026-12-07, under the 12-07 status reply):
