@@ -92,6 +92,25 @@ class AiTranslationAccessTest {
             assertEquals("gemini/gemini-pro-latest+thinking-medium", model.scope)
         }
 
+    @Test fun openCodeTranslationsKeepOneSessionAcrossTheirRequests() =
+        runBlocking {
+            val store = AiKeyStore(MapStorage(), FakeCipher())
+            store.add(AiProvider.OPENCODE_GO, "oc_sk-0123456789abcdefghijklmnop")
+            val sessions = mutableListOf<String?>()
+            val transport =
+                AiChatTransport { request ->
+                    sessions += request.sessionId
+                    AiReply("ok")
+                }
+            val go = AiAssistantSettings(provider = AiProvider.OPENCODE_GO)
+            val model = aiTranslationModel(go, null, store, transport, AiKeyPacer(intervalMs = 0))!!
+            model.ask("system", "first")
+            model.ask("system", "second")
+            assertEquals(2, sessions.size)
+            assertTrue(!sessions[0].isNullOrBlank())
+            assertEquals(sessions[0], sessions[1])
+        }
+
     @Test fun requestsTakeTurnsOverTheKeys() =
         runBlocking {
             val pacer = AiKeyPacer(intervalMs = 0)

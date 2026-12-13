@@ -162,6 +162,28 @@ class AiAssistantControllerTest {
     }
 
     @Test
+    fun anOpenCodeChatKeepsOneSessionForItsQuestions() {
+        settings.value = AiAssistantSettings(provider = AiProvider.OPENCODE_GO)
+        keyStore.save(AiProvider.OPENCODE_GO, "oc_sk-0123456789abcdefghijklmnop")
+        keyStore.markChecked(AiProvider.OPENCODE_GO, aiCheckedSetup(settings.value, AiProvider.OPENCODE_GO))
+        val controller = controller()
+        assertTrue(controller.state.value.ready)
+        controller.send("Hi", "guide")
+        val chatId = checkNotNull(controller.state.value.chat).id
+        assertEquals(chatId, transport.requests.last().sessionId)
+        controller.send("Again", "guide")
+        assertEquals(chatId, transport.requests.last().sessionId)
+    }
+
+    @Test
+    fun aGeminiChatCarriesNoOpenCodeSession() {
+        checkedGeminiKey()
+        val controller = controller()
+        controller.send("Hi", "guide")
+        assertNull(transport.requests.last().sessionId)
+    }
+
+    @Test
     fun aPassedCheckIsRememberedAfterARestart() {
         controller().saveKey(geminiKey)
         assertEquals(aiCheckedSetup(settings.value, AiProvider.GEMINI), keyStore.checkedSetup(AiProvider.GEMINI))

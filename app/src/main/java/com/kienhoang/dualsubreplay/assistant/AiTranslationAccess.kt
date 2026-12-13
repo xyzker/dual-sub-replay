@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /** A subtitle request waits this long for the model; a window of sentences takes a few seconds. */
@@ -349,6 +350,9 @@ private class KeyedAiTranslationModel(
     /** Where [AiRefusedSettings] remembers what this service's model refused. */
     private val refusalKey = "${provider.key} $baseUrl $model"
 
+    /** One OpenCode conversation's stable id: this translator's requests and their retries share it. */
+    private val sessionId = UUID.randomUUID().toString()
+
     private val wantedEffort = aiTranslationEffort(provider, model, thinking)
     private val effortKey = "$refusalKey $wantedEffort"
 
@@ -421,6 +425,7 @@ private class KeyedAiTranslationModel(
                     effort,
                     format = provider.format,
                     responseFormat = responseFormat,
+                    sessionId = sessionId.takeIf { provider.usesOpenCodeSession },
                 )
             try {
                 return withContext(Dispatchers.IO) { send(request, text) }

@@ -152,6 +152,13 @@ internal enum class AiProvider(
 
 internal val DEFAULT_AI_PROVIDER = AiProvider.GEMINI
 
+/**
+ * OpenCode Zen and Go route each conversation by an `x-opencode-session` id; Go refuses a chat
+ * request that has none. The other services do not ask for it.
+ */
+internal val AiProvider.usesOpenCodeSession: Boolean
+    get() = this == AiProvider.OPENCODE_ZEN || this == AiProvider.OPENCODE_GO
+
 internal fun storedAiProvider(raw: String?): AiProvider = AiProvider.entries.firstOrNull { it.key == raw } ?: DEFAULT_AI_PROVIDER
 
 /** Shorter than this, a pasted key is almost certainly cut off. */

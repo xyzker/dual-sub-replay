@@ -9,6 +9,8 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   `AiChatClient.kt` speaks the OpenAI-compatible `/chat/completions` format over OkHttp (HTTPS
   only, no redirects, IPv4 first, 1 MiB response cap) for Gemini, OpenRouter, OpenAI, OpenCode Zen
   and Go, or a custom address (`AiProvider.kt`), and lists the service's models from `/models`.
+  Every request names the app (`DualSub-Replay/<version>`); OpenCode requests also carry a stable
+  `x-opencode-session` per conversation, because Go refuses a chat request without one.
   Claude uses Anthropic's own Messages API (`AiAnthropicMessages.kt`, `x-api-key` header) through
   the same client; an answer that asks for actions goes back unchanged, thinking included, with
   their results.

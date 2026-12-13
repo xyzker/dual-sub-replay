@@ -918,6 +918,8 @@ internal class AiAssistantController(
         val provider = settings.provider
         val baseUrl = settings.baseUrlFor(provider)
         if (chatCompletionsUrl(baseUrl) == null) throw AiChatException(AiErrorKind.BAD_ADDRESS)
+        // One OpenCode conversation keeps one id, so its routing and prompt cache stay together.
+        val sessionId = if (provider.usesOpenCodeSession) _state.value.chat?.id ?: newId() else null
         val setup = aiCheckedSetup(settings, provider).takeIf { markChecked }
         return withEachKey(provider, setup) { key, last ->
             complete(
@@ -931,6 +933,7 @@ internal class AiAssistantController(
                     tools,
                     provider.format,
                     webSearch,
+                    sessionId = sessionId,
                 ),
                 waitWhenRateLimited = last,
             )
@@ -1022,7 +1025,19 @@ internal class AiAssistantController(
         val baseUrl = settings.baseUrlFor(provider)
         if (chatCompletionsUrl(baseUrl) == null) throw AiChatException(AiErrorKind.BAD_ADDRESS)
         val key = unlockKey(provider, id)
-        return complete(AiChatRequest(baseUrl, settings.modelFor(provider), key, messages, timeoutMs, null, emptyList(), provider.format))
+        return complete(
+            AiChatRequest(
+                baseUrl,
+                settings.modelFor(provider),
+                key,
+                messages,
+                timeoutMs,
+                null,
+                emptyList(),
+                provider.format,
+                sessionId = if (provider.usesOpenCodeSession) newId() else null,
+            ),
+        )
     }
 
     /**

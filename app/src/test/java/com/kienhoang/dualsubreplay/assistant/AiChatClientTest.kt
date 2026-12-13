@@ -1,6 +1,13 @@
 package com.kienhoang.dualsubreplay.assistant
 
+import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,6 +84,85 @@ class AiChatClientTest {
         assertTrue("•••" in redacted)
         assertTrue(redactApiKey("x".repeat(1000), key).length <= 301)
     }
+
+    @Test
+    fun openCodeRequestsCarryItsSessionAndTheAppsName() =
+        runBlocking {
+            val sent = mutableListOf<Request>()
+            val transport = AiHttpTransport(recording(sent, """{"choices":[{"message":{"content":"OK"}}]}"""))
+            val reply =
+                transport.complete(
+                    AiChatRequest(
+                        AiProvider.OPENCODE_GO.baseUrl,
+                        "deepseek-v4.1-flash",
+                        "oc_sk-test-key-0123456789",
+                        listOf(AiWireMessage(AiRole.USER, "OK?")),
+                        sessionId = "chat-one",
+                    ),
+                )
+            assertEquals("OK", reply.text)
+            val request = sent.single()
+            assertEquals("chat-one", request.header(OPENCODE_SESSION_HEADER))
+            assertEquals(AI_USER_AGENT, request.header("User-Agent"))
+            assertTrue(AI_USER_AGENT.startsWith("DualSub-Replay/"))
+            assertFalse("okhttp" in AI_USER_AGENT.lowercase())
+        }
+
+    @Test
+    fun servicesThatDoNotAskCarryNoSessionHeader() =
+        runBlocking {
+            val sent = mutableListOf<Request>()
+            val transport = AiHttpTransport(recording(sent, """{"choices":[{"message":{"content":"OK"}}]}"""))
+            transport.complete(
+                AiChatRequest(
+                    AiProvider.GEMINI.baseUrl,
+                    "gemini-flash-latest",
+                    "AIza-FAKE-key-for-unit-tests",
+                    listOf(AiWireMessage(AiRole.USER, "OK?")),
+                ),
+            )
+            assertNull(sent.single().header(OPENCODE_SESSION_HEADER))
+        }
+
+    @Test
+    fun streamedOpenCodeRequestsCarryTheSessionToo() =
+        runBlocking {
+            val sent = mutableListOf<Request>()
+            val events = """data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n"""
+            val transport = AiHttpTransport(recording(sent, events, "text/event-stream"))
+            val pieces = mutableListOf<String>()
+            transport.stream(
+                AiChatRequest(
+                    AiProvider.OPENCODE_GO.baseUrl,
+                    "deepseek-v4.1-flash",
+                    "oc_sk-test-key-0123456789",
+                    listOf(AiWireMessage(AiRole.USER, "OK?")),
+                    sessionId = "chat-two",
+                ),
+            ) { pieces += it }
+            assertEquals(listOf("OK"), pieces)
+            assertEquals("chat-two", sent.single().header(OPENCODE_SESSION_HEADER))
+        }
+
+    /** A client that records each request and answers it with [body], without any network. */
+    private fun recording(
+        sent: MutableList<Request>,
+        body: String,
+        contentType: String = "application/json",
+    ): OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .addInterceptor { chain ->
+                sent += chain.request()
+                Response
+                    .Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody(contentType.toMediaType()))
+                    .build()
+            }.build()
 
     @Test
     fun httpStatusesMapToTheirOwnMessages() {

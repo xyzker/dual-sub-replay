@@ -1,5 +1,6 @@
 package com.kienhoang.dualsubreplay.assistant
 
+import com.kienhoang.dualsubreplay.BuildConfig
 import com.kienhoang.dualsubreplay.data.ResponseLimitExceededException
 import com.kienhoang.dualsubreplay.data.preferIpv4Addresses
 import com.kienhoang.dualsubreplay.data.readUtf8WithLimit
@@ -24,6 +25,15 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 internal const val MAX_AI_RESPONSE_BYTES = 1024 * 1024
+
+/**
+ * OpenCode Go refuses a chat request without a session ID ("Request is missing x-opencode-session");
+ * both OpenCode services use it to route one conversation and keep its prompt cache.
+ */
+internal const val OPENCODE_SESSION_HEADER = "x-opencode-session"
+
+/** OpenCode Go asks clients to name themselves rather than look like a generic HTTP library. */
+internal val AI_USER_AGENT = "DualSub-Replay/${BuildConfig.VERSION_NAME}"
 
 /** OpenRouter lists hundreds of models with descriptions: about 0.8 MiB in 2026. */
 internal const val MAX_AI_MODEL_LIST_BYTES = 4 * 1024 * 1024
@@ -116,6 +126,8 @@ internal data class AiChatRequest(
     val webSearch: Boolean = false,
     /** The `response_format` JSON the reply must follow (OpenAI chat format only); null sends none. */
     val responseFormat: String? = null,
+    /** A stable id for the conversation, sent to OpenCode as [OPENCODE_SESSION_HEADER]; null sends none. */
+    val sessionId: String? = null,
 )
 
 /** Sends one chat request and returns the reply, or throws [AiChatException]. */
@@ -511,7 +523,8 @@ internal class AiHttpTransport(
                     request.responseFormat,
                 )
             }
-        val httpRequest = authorized(request.apiKey, request.format) { url(url).post(json.toRequestBody(JSON_MEDIA_TYPE)) }
+        val httpRequest =
+            authorized(request.apiKey, request.format, request.sessionId) { url(url).post(json.toRequestBody(JSON_MEDIA_TYPE)) }
         val (code, reply) = execute(httpRequest, request.timeoutMs, MAX_AI_RESPONSE_BYTES)
         val status = aiReplyStatus(code, reply)
         if (status !in 200..299) {
@@ -557,7 +570,7 @@ internal class AiHttpTransport(
             }
         val json = JSONObject(body).put("stream", true).toString()
         val httpRequest =
-            authorized(request.apiKey, request.format) {
+            authorized(request.apiKey, request.format, request.sessionId) {
                 url(url).header("Accept", "text/event-stream").post(json.toRequestBody(JSON_MEDIA_TYPE))
             }
         return call(httpRequest, request.timeoutMs) { response ->
@@ -655,6 +668,7 @@ internal class AiHttpTransport(
     private fun authorized(
         apiKey: String,
         format: AiWireFormat,
+        sessionId: String? = null,
         target: Request.Builder.() -> Request.Builder,
     ): Request =
         try {
@@ -667,6 +681,8 @@ internal class AiHttpTransport(
                     } else {
                         header("Authorization", "Bearer $apiKey")
                     }
+                    header("User-Agent", AI_USER_AGENT)
+                    sessionId?.let { header(OPENCODE_SESSION_HEADER, it) }
                 }.header("Accept", "application/json")
                 .target()
                 .build()
