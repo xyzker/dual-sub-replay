@@ -126,7 +126,7 @@ internal enum class AiProvider(
         key = "opencode_go",
         labelRes = R.string.ai_provider_opencode_go,
         noteRes = R.string.ai_provider_opencode_go_note,
-        baseUrl = "https://opencode.ai/zen/go/v1",
+        baseUrl = "https://opencode.ai/inference/go/openai/v1",
         // deepseek-v4-flash left the Go plan by 2026-11-28; V4.1 Flash took its place.
         defaultModel = "deepseek-v4.1-flash",
         keyPageUrl = "https://opencode.ai/auth",

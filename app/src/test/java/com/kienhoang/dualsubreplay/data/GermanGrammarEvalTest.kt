@@ -38,15 +38,7 @@ class GermanGrammarEvalTest {
      * would invite tuning on it. The hash below makes any edit of the file fail this test.
      */
     @Test fun secondHeldOutSetIsUntouchedAndReported() {
-        val bytes =
-            GermanGrammarEvalTest::class.java.classLoader!!
-                .getResourceAsStream("de-grammar-heldout-2.tsv")!!
-                .readBytes()
-        val hash =
-            java.security.MessageDigest
-                .getInstance("SHA-256")
-                .digest(bytes)
-                .joinToString("") { "%02x".format(it) }
+        val hash = heldOutSha256("de-grammar-heldout-2.tsv")
         assertEquals("de-grammar-heldout-2.tsv was edited; it is only held out while it is unchanged", HELD_OUT_2_SHA256, hash)
         val result = GermanEvaluation.run("de-grammar-heldout-2.tsv")
         println(result.report("German grammar HELD-OUT v2"))
@@ -58,15 +50,7 @@ class GermanGrammarEvalTest {
      * edit fail this test. Reported only.
      */
     @Test fun thirdHeldOutSetIsUntouchedAndReported() {
-        val bytes =
-            GermanGrammarEvalTest::class.java.classLoader!!
-                .getResourceAsStream("de-grammar-heldout-3.tsv")!!
-                .readBytes()
-        val hash =
-            java.security.MessageDigest
-                .getInstance("SHA-256")
-                .digest(bytes)
-                .joinToString("") { "%02x".format(it) }
+        val hash = heldOutSha256("de-grammar-heldout-3.tsv")
         assertEquals("de-grammar-heldout-3.tsv was edited; it is only held out while it is unchanged", HELD_OUT_3_SHA256, hash)
         val result = GermanEvaluation.run("de-grammar-heldout-3.tsv")
         println(result.report("German grammar HELD-OUT v3"))
@@ -75,19 +59,27 @@ class GermanGrammarEvalTest {
 
     /** Held out v4: written before the third pass and run once after it; the hash makes any edit fail this test. Reported only. */
     @Test fun fourthHeldOutSetIsUntouchedAndReported() {
-        val bytes =
-            GermanGrammarEvalTest::class.java.classLoader!!
-                .getResourceAsStream("de-grammar-heldout-4.tsv")!!
-                .readBytes()
-        val hash =
-            java.security.MessageDigest
-                .getInstance("SHA-256")
-                .digest(bytes)
-                .joinToString("") { "%02x".format(it) }
+        val hash = heldOutSha256("de-grammar-heldout-4.tsv")
         assertEquals("de-grammar-heldout-4.tsv was edited; it is only held out while it is unchanged", HELD_OUT_4_SHA256, hash)
         val result = GermanEvaluation.run("de-grammar-heldout-4.tsv")
         println(result.report("German grammar HELD-OUT v4"))
         assertTrue(result.sentences > 0)
+    }
+
+    /**
+     * The corpus hash with Unix line endings, so a Windows checkout (CRLF) checks the same text as
+     * CI: the hash guards the held-out sentences, not how git wrote them down.
+     */
+    private fun heldOutSha256(name: String): String {
+        val bytes =
+            GermanGrammarEvalTest::class.java.classLoader!!
+                .getResourceAsStream(name)!!
+                .use { it.readBytes() }
+        val text = String(bytes, Charsets.UTF_8).replace("\r\n", "\n")
+        return java.security.MessageDigest
+            .getInstance("SHA-256")
+            .digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
     }
 
     private companion object {

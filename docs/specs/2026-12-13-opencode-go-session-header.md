@@ -28,7 +28,7 @@ clients to identify themselves with their own user agent instead of a generic HT
 
 ## Non-goals
 
-- No change to OpenCode Zen/Go keys, key detection, model lists or base URLs.
+- No change to OpenCode Zen/Go keys, key detection or model lists.
 - No new provider, project server or shared key.
 - No change to translation pacing, caching or request budgets.
 
@@ -68,7 +68,7 @@ key check, or a translation run gets its own. Non-OpenCode services are unchange
 - [x] Two questions in one assistant chat send the same session id (the chat's id), and a translation
   model's two requests send the same non-blank id.
 - [x] A live request with the supplied Go key and a session header answers 200 instead of HTTP 400
-  `MissingSessionID`.
+  `MissingSessionID`, on the documented `opencode.ai/inference/go/openai/v1` address.
 - [x] Existing unit tests, `formatCheck`, `lintDebug` and `assembleDebug` pass (the full local unit
   run has three unrelated German corpus hash failures caused by this checkout's CRLF assets).
 
@@ -76,7 +76,7 @@ key check, or a translation run gets its own. Non-OpenCode services are unchange
 
 | Category | Command/scenario and expected result | Environment / applicability |
 | --- | --- | --- |
-| Unit tests | `.\gradlew.bat testDebugUnitTest --tests "com.kienhoang.dualsubreplay.assistant.*"` (new header, chat-session and translation-session tests pass) | Local JDK 17, offline |
+| Unit tests | `testDebugUnitTest` (new header, chat-session and translation-session tests, plus the German held-out corpus hashes) | Local JDK, offline |
 | Android lint/build | `.\gradlew.bat formatCheck assembleDebug lintDebug` | Local JDK 17 |
 | Live service | `curl` to Go with/without the header using the supplied key: 400 MissingSessionID vs 200 | Owner-supplied key, live network |
 | Physical-device/manual | Install the debug APK, save the Go key in Settings → AI assistant, ask a question; expect an answer, not the refusal card | Phone over adb, if available |
@@ -104,28 +104,31 @@ decides on. Merging publishes nothing.
 - `AiChatClient.kt`: `AiChatRequest.sessionId`, the `x-opencode-session` header, and
   `User-Agent: DualSub-Replay/<BuildConfig.VERSION_NAME>` on every AI request (chat, stream and
   model list).
-- `AiProvider.kt`: `usesOpenCodeSession` for Zen and Go.
+- `AiProvider.kt`: `usesOpenCodeSession` for Zen and Go, and the Go base URL moves to the documented
+  `https://opencode.ai/inference/go/openai/v1` (the old `opencode.ai/zen/go/v1` alias happened to work
+  but is not documented). A saved Go key is checked once more after the update, because the address
+  is part of its checked setup.
 - `AiAssistantController.kt`: one chat keeps its `AiChat.id` as the session; a model check without an
   open chat and a key check get a fresh id.
 - `AiTranslationAccess.kt`: each `KeyedAiTranslationModel` keeps one UUID for its requests and retries.
 - Tests in `AiChatClientTest`, `AiAssistantControllerTest` and `AiTranslationAccessTest`; a note in
   `docs/project/areas/ai.md`.
 
-Deviation: the Go base URL stays `https://opencode.ai/zen/go/v1`, which works and was not part of the
-failure; the service's documented `https://opencode.ai/inference/go/openai/v1` is noted for a later
-review.
+Deviation: none. The Go address now matches the service's documented chat-completions base URL, and
+`GermanGrammarEvalTest` hashes the held-out corpora with Unix line endings so this checkout's CRLF
+copies pass without weakening the guard (the tests were not removed).
 
 ## Validation result
 
 - **Unit tests, focused:** `testDebugUnitTest --tests "…assistant.AiChatClientTest" --tests
   "…assistant.AiAssistantControllerTest" --tests "…assistant.AiTranslationAccessTest"` — passed.
-- **Unit tests, full:** 1809 of 1812 passed. The three `GermanGrammarEvalTest` held-out hash tests
-  fail because this checkout has CRLF copies of the `.tsv` assets (`gradlew` is CRLF too); the git
-  blobs have LF and match the expected hashes, so this is a local environment issue, not this change.
+- **Unit tests, full:** `testDebugUnitTest` — passed, including the three `GermanGrammarEvalTest`
+  held-out hash tests (they normalize CRLF to LF before hashing).
 - **Format/quality/build:** `formatCheck`, `complexityCheck`, `lintDebug` and `assembleDebug` — passed.
 - **Live service (curl):** the same Go key and body gave HTTP 400 `MissingSessionID` without the
-  header and HTTP 200 with `x-opencode-session`.
-- **Physical device:** debug APK installed on the attached Xiaomi 23013RK75C over adb; the owner
-  tested it and confirmed the fix. No automated on-device assertion was made.
+  header and HTTP 200 with `x-opencode-session`, on `https://opencode.ai/inference/go/openai/v1`.
+- **Physical device:** the first build (session header only) was installed on the attached Xiaomi
+  23013RK75C and the owner confirmed the fix. The final build with the documented Go address was
+  reinstalled afterward; no automated on-device assertion was made.
 - **Managed-device, live YouTube, performance:** not applicable (no Compose, player or WebView
   behavior changed).
