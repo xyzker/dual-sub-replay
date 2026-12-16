@@ -462,6 +462,7 @@ internal fun PlayerGestureHud(modifier: Modifier = Modifier) {
                 modifier = Modifier.width(96.dp),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = subtitleColor(DEFAULT_ORIGINAL_COLOR_KEY).copy(alpha = 0.24f),
+                drawStopIndicator = {},
             )
             Text(
                 text =

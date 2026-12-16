@@ -236,6 +236,9 @@ decides on. Merging publishes nothing.
 - Known limitation: the brightness is a window override, so a Compose dialog window (Settings,
   Practice, the whole transcript) shows at the phone's own brightness while it is open. The video
   behind it stays as set.
+- Owner report (2026-12-16): the pill's progress bar showed a dot at its right end, Material 3's
+  default stop indicator; `PlayerGestureHud` now passes `drawStopIndicator = {}` so the track
+  ends cleanly.
 
 ## Validation result
 
