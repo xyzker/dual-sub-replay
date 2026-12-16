@@ -61,16 +61,30 @@ class CaptionVisibilityTest {
         assertNull(broken.playerFrame)
     }
 
-    @Test fun showWhilePlayingToggleSwitchesAlwaysAndOnlyWhenPaused() {
-        // Ticked means the translation shows while playing, so the default (Always) is ticked.
+    @Test fun showWhilePlayingToggleSwitchesAlwaysAndNever() {
+        // Ticked means the line shows, so the default (Always) is ticked.
         assertTrue(CaptionVisibility.ALWAYS.shownWhilePlaying)
         assertFalse(CaptionVisibility.PAUSED.shownWhilePlaying)
         assertFalse(CaptionVisibility.NEVER.shownWhilePlaying)
         assertEquals(CaptionVisibility.ALWAYS, storedCaptionVisibility(null))
-        assertEquals(CaptionVisibility.PAUSED, CaptionVisibility.ALWAYS.toggledShowWhilePlaying())
+        assertEquals(CaptionVisibility.NEVER, CaptionVisibility.ALWAYS.toggledShowWhilePlaying())
         assertEquals(CaptionVisibility.ALWAYS, CaptionVisibility.PAUSED.toggledShowWhilePlaying())
-        // Never is only in the full settings; a tap here shows the line again.
         assertEquals(CaptionVisibility.ALWAYS, CaptionVisibility.NEVER.toggledShowWhilePlaying())
+        // Unticked Translation hides the line when paused, unlike Only when paused from settings.
+        val pausedWithTranslationOff =
+            DualSubUiState(
+                activeVideoId = "dQw4w9WgXcQ",
+                currentIndex = 0,
+                segments = listOf(SubtitleSegment(0, 0, 1000, "original", "translation")),
+                originalVisibility = CaptionVisibility.ALWAYS,
+                translatedVisibility = CaptionVisibility.NEVER,
+                playbackPaused = true,
+            )
+        assertFalse(pausedWithTranslationOff.showTranslation())
+        assertNull(learningOverlayContent(pausedWithTranslationOff, TestUiStrings)!!.translatedText)
+        assertTrue(
+            pausedWithTranslationOff.copy(translatedVisibility = CaptionVisibility.PAUSED).showTranslation(),
+        )
     }
 
     @Test fun listeningPracticeStartsWhenNeitherLineShowsWhilePlaying() {

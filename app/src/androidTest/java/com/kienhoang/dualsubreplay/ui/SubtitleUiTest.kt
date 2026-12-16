@@ -37,6 +37,7 @@ import com.kienhoang.dualsubreplay.playback.WebVideoBridge
 import com.kienhoang.dualsubreplay.playback.WebVideoPlayback
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -223,13 +224,14 @@ class SubtitleUiTest {
         Thread.sleep(700)
         saveUiEvidence("subtitle-quick-show-while-playing")
         composeRule.onNodeWithTag("show_translation_while_playing").performClick()
-        composeRule.runOnIdle { assertEquals(CaptionVisibility.PAUSED, translated) }
+        // Off means Never: the translation stays hidden when paused too (owner report 2026-12-16).
+        composeRule.runOnIdle { assertEquals(CaptionVisibility.NEVER, translated) }
 
-        // Both off turns on Listening practice: the panel keeps the lines as dots (owner pick 2026-11-27).
+        // Both off means both lines Never, so Listening practice does not start.
         composeRule.onNodeWithTag("show_original_while_playing").performClick()
         composeRule.runOnIdle {
-            assertEquals(CaptionVisibility.PAUSED, original)
-            assertTrue(listeningPractice(original, translated))
+            assertEquals(CaptionVisibility.NEVER, original)
+            assertFalse(listeningPractice(original, translated))
         }
         composeRule.onNodeWithTag("show_original_while_playing").assertIsNotSelected()
         Thread.sleep(700)

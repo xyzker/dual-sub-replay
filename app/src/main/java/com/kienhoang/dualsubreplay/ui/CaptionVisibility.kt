@@ -46,9 +46,12 @@ enum class CaptionVisibility(
 internal val CaptionVisibility.shownWhilePlaying: Boolean
     get() = this == CaptionVisibility.ALWAYS
 
-/** A tap on the Show while playing toggle switches Always and Only when paused; from Never it shows the line again. */
+/**
+ * A tap on the Show while playing toggle switches Always and Never (owner report 2026-12-16: off must
+ * stay hidden when paused); Only when paused or Never shows the line again from the next tap.
+ */
 internal fun CaptionVisibility.toggledShowWhilePlaying(): CaptionVisibility =
-    if (this == CaptionVisibility.ALWAYS) CaptionVisibility.PAUSED else CaptionVisibility.ALWAYS
+    if (this == CaptionVisibility.ALWAYS) CaptionVisibility.NEVER else CaptionVisibility.ALWAYS
 
 internal fun storedCaptionVisibility(value: String?): CaptionVisibility =
     CaptionVisibility.entries.firstOrNull { it.name == value } ?: CaptionVisibility.ALWAYS
@@ -127,10 +130,10 @@ internal fun CaptionVisibilitySettings() {
 }
 
 /**
- * The gear popup's Show while playing row: the label, then an Original and a Translation chip. The
- * Original chip came back with Listening practice (owner pick 2026-11-27): with both off the panel
- * no longer disappears, it hides each line as dots, so the video never looks blank. No hint text
- * under the chips (owner, 2026-11-27): people find out by trying.
+ * The gear popup's Show while playing row: the label, then an Original and a Translation chip. A
+ * ticked chip is Always; an unticked chip is Never, so the line stays hidden when paused too (owner
+ * report 2026-12-16). Only when paused stays on the settings page. No hint text under the chips
+ * (owner, 2026-11-27): people find out by trying.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
