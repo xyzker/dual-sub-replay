@@ -359,11 +359,16 @@ internal class PlayerGestureController(
         return outcome
     }
 
-    private fun end(): PlayerTouchOutcome {
-        val consumed = tookOver
+    /** Drops an in-progress swipe without acting on it, because another gesture took the touch over. */
+    fun cancel() {
         tookOver = false
         watching = false
         recognizer.reset()
+    }
+
+    private fun end(): PlayerTouchOutcome {
+        val consumed = tookOver
+        cancel()
         return if (consumed) PlayerTouchOutcome.CONSUME else PlayerTouchOutcome.PASS
     }
 
@@ -413,6 +418,7 @@ internal fun showPlayerGestureHud(
 ) {
     playerGestureHudSequence += 1
     playerGestureHud.value = PlayerGestureHudLevel(side, level.coerceIn(0f, 1f), playerGestureHudSequence)
+    playerZoomHud.value = null
 }
 
 /**

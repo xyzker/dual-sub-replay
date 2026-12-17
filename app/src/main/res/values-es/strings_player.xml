@@ -41,4 +41,6 @@
     <string name="player_brightness_percent">%1$d%%</string>
     <string name="player_volume">Volumen</string>
     <string name="player_volume_percent">%1$d%%</string>
+    <string name="player_zoom_original">Original</string>
+    <string name="player_zoom_level">%1$.1fx</string>
 </resources>

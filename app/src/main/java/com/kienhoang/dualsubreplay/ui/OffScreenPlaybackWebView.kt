@@ -60,28 +60,49 @@ internal class OffScreenPlaybackFrame(
     context: Context,
     /** Brightness and volume swipes over the fullscreen video (`ui/PlayerGestures.kt`). */
     private val swipes: PlayerGestureController? = null,
+    /** Two-finger video zoom and one-finger pan while zoomed (`ui/PlayerZoom.kt`). */
+    private val zoom: PlayerZoomController? = null,
     private val keepPlaying: () -> Boolean,
 ) : FrameLayout(context) {
     override fun dispatchWindowVisibilityChanged(visibility: Int) {
         super.dispatchWindowVisibilityChanged(windowVisibilityForPage(visibility, keepPlaying()))
     }
 
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw || h != oldh) zoom?.reset()
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val zoomOutcome = zoom?.onTouch(this, event) ?: PlayerTouchOutcome.PASS
+        if (zoomOutcome != PlayerTouchOutcome.PASS) {
+            if (zoomOutcome == PlayerTouchOutcome.TAKE_OVER) cancelPageTouch(event)
+            swipes?.cancel()
+            return true
+        }
         when (swipes?.onTouch(this, event)) {
             PlayerTouchOutcome.CONSUME -> return true
             PlayerTouchOutcome.TAKE_OVER -> {
-                // The page's touch went to Chromium's own fullscreen video view (the child here),
-                // not to a WebView of ours: that view is the one that must hear the cancel.
-                val cancel = MotionEvent.obtain(event)
-                cancel.action = MotionEvent.ACTION_CANCEL
-                for (index in 0 until childCount) getChildAt(index).dispatchTouchEvent(cancel)
-                cancel.recycle()
+                cancelPageTouch(event)
                 return true
             }
             PlayerTouchOutcome.PASS, null -> Unit
         }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) recordPageTouch()
         return super.dispatchTouchEvent(event)
+    }
+
+    /** The page's touch went to Chromium's own fullscreen video view (the child here), not to a WebView of ours. */
+    private fun cancelPageTouch(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        for (index in 0 until childCount) getChildAt(index).dispatchTouchEvent(cancel)
+        cancel.recycle()
     }
 }
 

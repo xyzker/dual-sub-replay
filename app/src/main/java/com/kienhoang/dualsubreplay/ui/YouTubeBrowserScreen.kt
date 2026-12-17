@@ -564,6 +564,11 @@ internal fun SingleYouTubePage(
                 ) {
                     fullscreenSession?.callback?.onCustomViewHidden()
                     (view.parent as? ViewGroup)?.removeView(view)
+                    // A new fullscreen session always starts at the original video size.
+                    view.scaleX = 1f
+                    view.scaleY = 1f
+                    view.translationX = 0f
+                    view.translationY = 0f
                     fullscreenSession = WebFullscreenSession(view, callback)
                     youtubeFullscreenActive.value = true
                 }
@@ -1102,11 +1107,23 @@ internal fun SingleYouTubePage(
                         },
                     )
                 }
+            val fullscreenZoom =
+                remember(session) {
+                    PlayerZoomController(
+                        context = context,
+                        target = session.view,
+                    )
+                }
+            DisposableEffect(fullscreenZoom) {
+                onDispose { fullscreenZoom.reset() }
+            }
             Box(Modifier.fillMaxSize().background(Color.Black).clearPhraseSelectionOnTapElsewhere(phraseSelection)) {
                 AndroidView(
                     factory = { frameContext ->
                         (session.view.parent as? ViewGroup)?.removeView(session.view)
-                        OffScreenPlaybackFrame(frameContext, fullscreenSwipes) { WebVideoBridge.playback.value.isPlaying() }.apply {
+                        OffScreenPlaybackFrame(frameContext, fullscreenSwipes, fullscreenZoom) {
+                            WebVideoBridge.playback.value.isPlaying()
+                        }.apply {
                             addView(
                                 session.view,
                                 FrameLayout.LayoutParams(

@@ -696,6 +696,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
         // The brightness or volume a swipe set (PlayerGestures.kt); fullscreen is its own window.
         // Centred, so it stays clear of the subtitle box, which sits near the top or the bottom.
         PlayerGestureHud(Modifier.align(Alignment.Center))
+        PlayerZoomHud(Modifier.align(Alignment.Center))
         if (!youtubeDialogVisible && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
             // The bubble stays between lines, like the box did before they went away.
             if (state.subtitlesClosedByUser || overlayContent?.isEmpty() == true) {

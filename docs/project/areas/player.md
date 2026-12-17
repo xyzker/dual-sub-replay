@@ -75,3 +75,13 @@ Part of the [technical context](../tech-stack.md). Paths are relative to
   own `dispatchTouchEvent`, the fullscreen frame by sending the cancel to Chromium's fullscreen video
   view (its wrapper frame holds no page touch). Settings → Playback's switch (`player_swipes`, on by
   default) turns the swipes off; the pill hides a second after the last change.
+- Fullscreen video pinch zoom (owner request 2026-12-17,
+  [spec](../../specs/2026-12-17-fullscreen-video-pinch-zoom.md)): `ui/PlayerZoom.kt` adds a
+  two-finger pinch on the fullscreen video only, zooming the video 1x–8x around the fingers like the
+  YouTube Android app; one-finger drag pans while zoomed (clamped to the scaled frame) and leaves
+  fullscreen or pinching back to 1x resets it. The `PlayerZoomController` transforms only
+  Chromium's fullscreen custom view inside `OffScreenPlaybackFrame`; the Compose subtitle box stays
+  unzoomed. The frame offers touches to zoom before brightness/volume swipes: at 1x the swipes and
+  page touches behave as before, while a zoomed drag is the pan and double tap still goes to YouTube
+  (never a zoom reset). A one-shot centred pill shows "Original" or the level and hides after a
+  second; no setting, page script, permission or second WebView is added.
